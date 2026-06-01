@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CMMS Pro — Dashboard Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:      #0B0F19;
+      --surface: #111827;
+      --surf2:   #182030;
+      --surf3:   #1E2A40;
+      --border:  #1F2D45;
+      --cyan:    #00C8FF;
+      --cyan-d:  rgba(0,200,255,0.08);
+      --green:   #10B981;
+      --yellow:  #F59E0B;
+      --red:     #EF4444;
+      --purple:  #8B5CF6;
+      --muted:   #4B5E7A;
+      --text:    #E2EBF8;
+      --text2:   #8FA3BF;
+      --sw:      220px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+    .H { font-family: 'Barlow Condensed', sans-serif; }
+
+    /* ── LAYOUT ── */
+    #shell { display: flex; height: 100dvh; }
+    #sidebar { width: var(--sw); background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; z-index: 50; transition: transform .25s ease; }
+    #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+    #content { flex: 1; overflow-y: auto; padding: 24px; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── SIDEBAR ── */
+    .sb-logo { padding: 18px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; margin: 2px 8px; cursor: pointer; font-size: .87rem; font-weight: 500; color: var(--text2); transition: all .15s; border: none; background: none; width: calc(100% - 16px); text-align: left; }
+    .nav-item:hover { background: var(--surf2); color: var(--text); }
+    .nav-item.active { background: var(--cyan-d); color: var(--cyan); font-weight: 600; border: 1px solid rgba(0,200,255,.14); }
+    .nav-icon { width: 20px; text-align: center; flex-shrink: 0; }
+    .a-badge { margin-left: auto; background: var(--red); color: #fff; font-size: .62rem; font-weight: 800; padding: 2px 6px; border-radius: 100px; min-width: 18px; text-align: center; display: none; }
+
+    /* ── TOPBAR ── */
+    #topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 12px; }
+
+    /* ── KPI CARDS ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; position: relative; overflow: hidden; }
+    .kpi::after { content:''; position: absolute; top:0; left:0; right:0; height:3px; border-radius: 14px 14px 0 0; }
+    .kpi.c::after { background: var(--cyan);   } .kpi.g::after { background: var(--green); }
+    .kpi.y::after { background: var(--yellow); } .kpi.r::after { background: var(--red);   }
+    .kpi-label { font-size: .7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+    .kpi-val { font-family: 'Barlow Condensed', sans-serif; font-size: 2.8rem; font-weight: 900; line-height: 1; }
+    .kpi-val.c { color: var(--cyan); } .kpi-val.g { color: var(--green); }
+    .kpi-val.y { color: var(--yellow); } .kpi-val.r { color: var(--red); }
+    .kpi-sub { font-size: .78rem; color: var(--text2); margin-top: 8px; }
+    .kpi-ico { position: absolute; right: 16px; top: 16px; font-size: 2rem; opacity: .15; }
+
+    /* ── PANELS ── */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .ph { padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .pt { font-family: 'Barlow Condensed', sans-serif; font-size: .95rem; font-weight: 700; color: var(--text); letter-spacing: .02em; }
+
+    /* ── TABLES ── */
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 9px 16px; text-align: left; font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; background: var(--surf2); border-bottom: 1px solid var(--border); }
+    td { padding: 11px 16px; font-size: .86rem; color: var(--text); border-bottom: 1px solid #111827; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surf2); }
+
+    /* ── BADGES ── */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 100px; font-size: .7rem; font-weight: 700; }
+    .bp { background: #1C1A08; color: #FCD34D; border: 1px solid #78350F; }
+    .bi { background: #0A1520; color: #60A5FA; border: 1px solid #1E3A5F; }
+    .bd { background: #051510; color: #34D399; border: 1px solid #065F46; }
+    .bc { background: #1A1A1A; color: #6B7280; border: 1px solid #374151; }
+    .br { background: #1C0808; color: #F87171; border: 1px solid #7F1D1D; }
+    .bw { background: #1C1808; color: #FCD34D; border: 1px solid #78350F; }
+
+    /* ── ALERT ITEMS ── */
+    .ai { padding: 13px 20px; border-bottom: 1px solid #111827; display: flex; align-items: flex-start; gap: 12px; transition: background .15s; }
+    .ai:last-child { border-bottom: none; }
+    .ai:hover { background: var(--surf2); }
+    .adot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+    .adot.critical { background: var(--red); box-shadow: 0 0 8px var(--red); animation: pulse 1.5s infinite; }
+    .adot.warning  { background: var(--yellow); }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+    .ack-btn { margin-left: auto; flex-shrink: 0; background: none; border: 1px solid var(--border); color: var(--muted); font-size: .72rem; padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all .15s; }
+    .ack-btn:hover { border-color: var(--green); color: var(--green); }
+
+    /* ── BUTTONS ── */
+    .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 8px; border: none; font-family: 'DM Sans', sans-serif; font-size: .86rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-p { background: var(--cyan); color: #000; }
+    .btn-p:hover { background: #33D4FF; box-shadow: 0 4px 16px rgba(0,200,255,.25); }
+    .btn-g { background: var(--surf2); color: var(--text2); border: 1px solid var(--border); }
+    .btn-g:hover { color: var(--text); border-color: #334155; }
+    .btn-r { background: #1C0808; color: #F87171; border: 1px solid #7F1D1D; }
+    .btn-sm { padding: 6px 12px; font-size: .8rem; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ── MODAL ── */
+    #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); z-index: 100; display: none; align-items: center; justify-content: center; padding: 20px; }
+    #overlay.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; animation: mIn .2s ease; }
+    @keyframes mIn { from{opacity:0;transform:scale(.95) translateY(-10px)} to{opacity:1;transform:none} }
+    .mh { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .mb { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; }
+    .mf { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ── FORM ── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .flabel { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+    .finput, .fselect, .ftextarea { background: var(--surf2); border: 1px solid var(--border); color: var(--text); font-family: 'DM Sans',sans-serif; font-size: .9rem; padding: 11px 14px; border-radius: 8px; outline: none; transition: border-color .2s; width: 100%; }
+    .finput:focus, .fselect:focus, .ftextarea:focus { border-color: var(--cyan); }
+    .fselect option { background: var(--surface); }
+    .ftextarea { resize: vertical; min-height: 80px; }
+    .frow { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* ── IMPORT DROP ZONE ── */
+    .drop { border: 2px dashed var(--border); border-radius: 14px; padding: 56px 40px; text-align: center; cursor: pointer; transition: all .2s; }
+    .drop:hover, .drop.over { border-color: var(--cyan); background: var(--cyan-d); }
+    .drop.over { transform: scale(1.01); }
+
+    /* ── PROGRESS ── */
+    .prog-wrap { background: var(--surf2); border-radius: 100px; height: 8px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); border-radius: 100px; transition: width .4s; }
+
+    /* ── CHART ── */
+    .chart-wrap { padding: 20px; height: 250px; position: relative; }
+
+    /* ── TOAST ── */
+    #toasts { position: fixed; bottom: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+    .toast { padding: 12px 20px; border-radius: 10px; font-size: .86rem; font-weight: 500; animation: tIn .25s ease; box-shadow: 0 8px 24px #00000044; min-width: 220px; display: flex; align-items: center; gap: 8px; }
+    .tok { background:#065F46; color:#D1FAE5; border:1px solid var(--green); }
+    .twn { background:#78350F; color:#FEF3C7; border:1px solid var(--yellow); }
+    .ter { background:#7F1D1D; color:#FEE2E2; border:1px solid var(--red); }
+    .tin { background:var(--surf3); color:var(--text); border:1px solid var(--border); }
+    @keyframes tIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }
+
+    /* ── EMPTY ── */
+    .empty { text-align:center; padding:60px 20px; color:var(--muted); }
+    .empty-ico { font-size:3rem; margin-bottom:12px; opacity:.4; }
+
+    /* ── GRID HELPERS ── */
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .fade { animation: fIn .3s ease; }
+    @keyframes fIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+    /* ── REALTIME DOT ── */
+    #rt-dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:pulse 2s infinite; }
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:1024px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+    @media(max-width:768px)  { .kpi-grid { grid-template-columns:repeat(2,1fr); } .g2 { grid-template-columns:1fr; } }
+    @media(max-width:640px)  {
+      #sidebar { position:fixed; left:0; top:0; bottom:0; transform:translateX(-100%); }
+      #sidebar.open { transform:translateX(0); box-shadow:20px 0 60px #00000060; }
+      #content { padding:16px; }
+      .kpi-grid { grid-template-columns:1fr 1fr; gap:10px; }
+    }
+  </style>
+</head>
+<body>
+<div id="shell">
+
+  <!-- ══════ SIDEBAR ══════ -->
+  <nav id="sidebar">
+    <div class="sb-logo">
+      <div style="width:34px;height:34px;background:var(--cyan);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#000;flex-shrink:0;">⚙</div>
+      <div>
+        <div style="font-family:'Barlow Condensed';font-weight:900;font-size:1rem;color:var(--text);">CMMS Pro</div>
+        <div style="font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;">Planner Admin</div>
+      </div>
+    </div>
+
+    <div style="flex:1;padding:12px 0;overflow-y:auto;">
+      <div style="padding:6px 16px 4px;font-size:.62rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;">Sistema</div>
+      <button class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span>Dashboard</button>
+      <button class="nav-item" data-view="workorders"><span class="nav-icon">📋</span>Órdenes de Trabajo<span class="a-badge" id="ot-badge"></span></button>
+      <button class="nav-item" data-view="assets"><span class="nav-icon">⚙️</span>Activos</button>
+      <button class="nav-item" data-view="import"><span class="nav-icon">📥</span>Importar Excel</button>
+      <div style="height:1px;background:var(--border);margin:10px 16px;"></div>
+      <div style="padding:6px 16px 4px;font-size:.62rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;">Predictivo</div>
+      <button class="nav-item" data-view="alerts"><span class="nav-icon">🚨</span>Alertas<span class="a-badge" id="alert-badge-nav"></span></button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:10px;">
+      <div id="sb-avatar" style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--cyan),#0080AA);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;color:#000;flex-shrink:0;">A</div>
+      <div style="flex:1;min-width:0;">
+        <div id="sb-name" style="font-size:.82rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Admin</div>
+        <div style="font-size:.65rem;color:var(--muted);">Administrador</div>
+      </div>
+      <button id="btn-logout" title="Cerrar sesión" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;padding:4px;transition:color .15s;">⏏</button>
+    </div>
+  </nav>
+
+  <!-- ══════ MAIN ══════ -->
+  <div id="main">
+    <!-- Topbar -->
+    <div id="topbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button id="btn-ham" style="display:none;background:none;border:none;color:var(--text2);font-size:1.3rem;cursor:pointer;padding:4px;">☰</button>
+        <div>
+          <div class="H" style="font-size:1.2rem;font-weight:800;color:var(--text);" id="tb-title">Dashboard</div>
+          <div style="font-size:.72rem;color:var(--muted);" id="tb-date"></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div id="rt-dot"></div>
+          <span style="font-size:.72rem;color:var(--muted);">Realtime</span>
+        </div>
+        <button class="btn btn-g btn-sm" id="btn-refresh">↻ Actualizar</button>
+        <button class="btn btn-p btn-sm" id="btn-new-ot" style="display:none;">+ Nueva OT</button>
+      </div>
+    </div>
+
+    <!-- View Content -->
+    <div id="content">
+      <div id="vc" class="fade"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL ══════ -->
+<div id="overlay">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<!-- ══════ TOASTS ══════ -->
+<div id="toasts"></div>
+
+<!-- ══════════════════════ SCRIPT ══════════════════════ -->
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+// ── CONFIG ── Reemplaza con tus valores ──────────────────────────
+const SUPABASE_URL  = 'https://sxcxlgqaymzguugjzzdp.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN4Y3hsZ3FheW16Z3V1Z2p6emRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMjQ3OTMsImV4cCI6MjA5NTkwMDc5M30.YLxVFGjLpQODnHAvKm_g1bfS7fsHKCH_7upuKdaXqfc';
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── ESTADO ───────────────────────────────────────────────────────
+const S = { profile: null, view: 'dashboard', chart: null, importData: null, otFilter: 'all' };
+
+// ── INIT ─────────────────────────────────────────────────────────
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return redirect('../index.html');
+
+  const { data: p } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+  if (!p || p.role !== 'admin') { await sb.auth.signOut(); return redirect('../index.html'); }
+  S.profile = p;
+
+  const ini = (p.full_name || 'A').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('sb-avatar').textContent = ini;
+  document.getElementById('sb-name').textContent   = p.full_name || 'Admin';
+  document.getElementById('tb-date').textContent   = new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  bindGlobal();
+  startRealtime();
+  await setView('dashboard');
+}
+
+function redirect(url) { window.location.href = url; }
+
+// ── ROUTING ───────────────────────────────────────────────────────
+async function setView(v) {
+  S.view = v;
+  const titles = { dashboard:'Dashboard', workorders:'Órdenes de Trabajo', assets:'Activos', import:'Importar desde Excel', alerts:'Alertas Predictivas' };
+  document.getElementById('tb-title').textContent = titles[v] || v;
+  document.getElementById('btn-new-ot').style.display = v === 'workorders' ? '' : 'none';
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === v));
+  const vc = document.getElementById('vc');
+  vc.innerHTML = `<div class="empty"><div class="empty-ico">⌛</div><p>Cargando...</p></div>`;
+  vc.className = 'fade';
+  if (v === 'dashboard')   await vDashboard();
+  if (v === 'workorders')  await vWorkOrders();
+  if (v === 'assets')      await vAssets();
+  if (v === 'import')      vImport();
+  if (v === 'alerts')      await vAlerts();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  VIEW: DASHBOARD
+// ══════════════════════════════════════════════════════════════════
+async function vDashboard() {
+  const today = new Date().toISOString().split('T')[0];
+  const vc = document.getElementById('vc');
+
+  const [
+    { count: total   },
+    { count: done    },
+    { count: alerts  },
+    { data:  recentOTs },
+    { data:  liveAlerts },
+    { data:  readings   },
+  ] = await Promise.all([
+    sb.from('work_orders').select('*',{count:'exact',head:true}).eq('scheduled_date',today),
+    sb.from('work_orders').select('*',{count:'exact',head:true}).eq('scheduled_date',today).eq('status','done'),
+    sb.from('predictive_alerts').select('*',{count:'exact',head:true}).eq('is_acknowledged',false),
+    sb.from('work_orders').select('id,code,status,priority,assets(name),assigned_to_profile:profiles!work_orders_assigned_to_fkey(full_name)').order('created_at',{ascending:false}).limit(6),
+    sb.from('predictive_alerts').select('*,assets(name,code)').eq('is_acknowledged',false).order('created_at',{ascending:false}).limit(5),
+    sb.from('predictive_readings').select('value,parameter_name,recorded_at,unit').order('recorded_at',{ascending:false}).limit(30),
+  ]);
+
+  const pct   = total ? Math.round(((done||0)/total)*100) : 0;
+  const back  = (total||0) - (done||0);
+  const params = [...new Set((readings||[]).map(r=>r.parameter_name).filter(Boolean))];
+
+  vc.innerHTML = `
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      ${kpi('OTs Programadas Hoy', total??0, 'c', '📋', 'Total del día')}
+      ${kpi('Cumplimiento',     pct+'%', 'g', '✓',  `${done??0} cerradas`)}
+      ${kpi('Alertas Activas',  alerts??0, alerts>0?'r':'y', '🚨', 'Sin reconocer')}
+      ${kpi('Backlog Pendiente',back, 'y', '⏳', 'Sin cerrar')}
+    </div>
+
+    <!-- Row 2 -->
+    <div class="g2" style="margin-bottom:20px;">
+      <!-- Alert Feed -->
+      <div class="panel">
+        <div class="ph"><span class="pt">🚨 Alertas Recientes</span><button class="btn btn-g btn-sm" data-goto="alerts">Ver todas</button></div>
+        ${(liveAlerts||[]).length
+          ? (liveAlerts||[]).map(a => alertRow(a)).join('')
+          : `<div style="padding:32px;text-align:center;color:var(--muted);font-size:.88rem;">🎉 Sin alertas activas</div>`}
+      </div>
+
+      <!-- OTs recientes -->
+      <div class="panel">
+        <div class="ph"><span class="pt">📋 Últimas Órdenes</span><button class="btn btn-g btn-sm" data-goto="workorders">Ver todas</button></div>
+        <table>
+          <thead><tr><th>Código</th><th>Activo</th><th>Técnico</th><th>Estado</th></tr></thead>
+          <tbody>
+            ${(recentOTs||[]).map(wo=>`
+              <tr>
+                <td style="font-family:monospace;font-size:.78rem;color:var(--cyan);">${wo.code||'—'}</td>
+                <td style="font-weight:600;">${wo.assets?.name||'—'}</td>
+                <td style="color:var(--text2);font-size:.82rem;">${wo.assigned_to_profile?.full_name?.split(' ')[0]||'—'}</td>
+                <td>${stBadge(wo.status)}</td>
+              </tr>`).join('')||`<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Sin registros</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="panel">
+      <div class="ph">
+        <span class="pt">📈 Tendencia Predictiva</span>
+        <select id="cp-param" class="fselect" style="width:auto;padding:6px 10px;font-size:.8rem;">
+          ${params.length ? params.map(p=>`<option value="${p}">${p}</option>`).join('') : '<option>Sin datos</option>'}
+        </select>
+      </div>
+      <div class="chart-wrap"><canvas id="trend-canvas"></canvas></div>
+    </div>
+  `;
+
+  // Ack buttons
+  bindAck();
+
+  // goto links
+  vc.querySelectorAll('[data-goto]').forEach(btn => {
+    btn.addEventListener('click', () => setView(btn.dataset.goto));
+  });
+
+  // Chart
+  drawChart(readings||[], params[0]);
+  document.getElementById('cp-param')?.addEventListener('change', e => drawChart(readings||[], e.target.value));
+}
+
+function kpi(label, val, col, ico, sub) {
+  return `<div class="kpi ${col}"><span class="kpi-ico">${ico}</span><div class="kpi-label">${label}</div><div class="kpi-val ${col}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+}
+
+function alertRow(a) {
+  return `
+    <div class="ai">
+      <div class="adot ${a.alert_type}"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:.88rem;font-weight:600;">${a.assets?.name||'—'}</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-top:2px;">${a.parameter_name}: <strong style="color:${a.alert_type==='critical'?'#F87171':'#FCD34D'}">${a.value}</strong> · Umbral [${a.threshold_min??'—'},${a.threshold_max??'—'}]</div>
+        <div style="font-size:.68rem;color:var(--muted);margin-top:2px;">${relT(a.created_at)}</div>
+      </div>
+      <button class="ack-btn" data-aid="${a.id}">✓ OK</button>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  CHART — predictive trend (Chart.js)
+// ══════════════════════════════════════════════════════════════════
+function drawChart(readings, param) {
+  const canvas = document.getElementById('trend-canvas');
+  if (!canvas) return;
+  if (S.chart) { S.chart.destroy(); S.chart = null; }
+
+  const rows = readings.filter(r => !param || r.parameter_name === param).slice().reverse();
+  const labels = rows.map(r => {
+    const d = new Date(r.recorded_at);
+    return d.toLocaleDateString('es',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+  });
+  const vals = rows.map(r => r.value);
+  const unit = rows[0]?.unit || '';
+
+  S.chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: `${param||'Lectura'} (${unit})`,
+        data: vals,
+        borderColor: '#00C8FF',
+        backgroundColor: createGradient(canvas),
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#00C8FF',
+        pointBorderColor: '#0B0F19',
+        pointBorderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 7,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor:'#182030', titleColor:'#E2EBF8', bodyColor:'#8FA3BF', borderColor:'#1F2D45', borderWidth:1, padding:10 }
+      },
+      scales: {
+        x: { ticks:{color:'#4B5E7A',font:{size:10},maxTicksLimit:7}, grid:{color:'#111827'} },
+        y: { ticks:{color:'#4B5E7A',font:{size:11}}, grid:{color:'#111827'} },
+      }
+    }
+  });
+}
+
+function createGradient(canvas) {
+  const ctx  = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 200);
+  grad.addColorStop(0,   'rgba(0,200,255,0.22)');
+  grad.addColorStop(1,   'rgba(0,200,255,0)');
+  return grad;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  VIEW: WORK ORDERS
+// ══════════════════════════════════════════════════════════════════
+async function vWorkOrders() {
+  let query = sb.from('work_orders')
+    .select('id,code,status,priority,scheduled_date,assets(name,code),checklist_templates(name),assigned_to_profile:profiles!work_orders_assigned_to_fkey(full_name)')
+    .order('scheduled_date',{ascending:false}).limit(60);
+  if (S.otFilter !== 'all') query = query.eq('status', S.otFilter);
+  const { data: ots } = await query;
+
+  document.getElementById('vc').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <select id="f-status" class="fselect" style="width:auto;padding:8px 12px;">
+        ${['all','pending','in_progress','done','cancelled'].map(s=>`<option value="${s}" ${S.otFilter===s?'selected':''}>${{all:'Todos',pending:'Pendientes',in_progress:'En Curso',done:'Completadas',cancelled:'Canceladas'}[s]}</option>`).join('')}
+      </select>
+      <span style="color:var(--muted);font-size:.82rem;">${ots?.length??0} registros</span>
+      <button class="btn btn-p" id="btn-create-ot" style="margin-left:auto;">+ Nueva Orden</button>
+    </div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr><th>Código</th><th>Activo</th><th>Plantilla</th><th>Técnico</th><th>Fecha</th><th>Prioridad</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+          ${(ots||[]).map(wo=>`
+            <tr>
+              <td style="font-family:monospace;font-size:.78rem;color:var(--cyan);">${wo.code||'—'}</td>
+              <td><span style="font-weight:600;">${wo.assets?.name||'—'}</span><br/><span style="font-size:.7rem;color:var(--muted);">${wo.assets?.code||''}</span></td>
+              <td style="color:var(--text2);font-size:.82rem;">${wo.checklist_templates?.name||'—'}</td>
+              <td style="color:var(--text2);">${wo.assigned_to_profile?.full_name||'<span style="color:var(--muted)">Sin asignar</span>'}</td>
+              <td style="color:var(--text2);font-size:.82rem;">${fmtDate(wo.scheduled_date)}</td>
+              <td><span style="width:8px;height:8px;border-radius:50%;background:${priColor(wo.priority)};display:inline-block;margin-right:6px;"></span>P${wo.priority}</td>
+              <td>${stBadge(wo.status)}</td>
+              <td><button class="btn btn-g btn-sm" onclick="openAckOT('${wo.id}')">✎ Editar</button></td>
+            </tr>`).join('')||`<tr><td colspan="8" class="empty" style="padding:40px;">No hay órdenes registradas</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  document.getElementById('f-status').addEventListener('change', e => { S.otFilter = e.target.value; vWorkOrders(); });
+  document.getElementById('btn-create-ot').addEventListener('click', openCreateOT);
+  document.getElementById('btn-new-ot').addEventListener('click', openCreateOT);
+}
+
+// ── MODAL: CREAR OT ───────────────────────────────────────────────
+async function openCreateOT() {
+  const [{ data: assets },{ data: techs },{ data: tpls }] = await Promise.all([
+    sb.from('assets').select('id,name,code').eq('status','active').order('name'),
+    sb.from('profiles').select('id,full_name').eq('role','technician').eq('is_active',true).order('full_name'),
+    sb.from('checklist_templates').select('id,name').eq('is_active',true).order('name'),
+  ]);
+  const today = new Date().toISOString().split('T')[0];
+
+  openModal(`
+    <div class="mh">
+      <span class="H" style="font-size:1.15rem;font-weight:800;">Nueva Orden de Trabajo</span>
+      <button onclick="closeModal()" style="background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:4px;">✕</button>
+    </div>
+    <div class="mb">
+      <div class="field"><label class="flabel">Activo / Equipo *</label>
+        <select id="ot-asset" class="fselect"><option value="">-- Seleccionar activo --</option>${(assets||[]).map(a=>`<option value="${a.id}">[${a.code}] ${a.name}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label class="flabel">Plantilla de Checklist</label>
+        <select id="ot-tpl" class="fselect"><option value="">-- Sin plantilla --</option>${(tpls||[]).map(t=>`<option value="${t.id}">${t.name}</option>`).join('')}</select>
+      </div>
+      <div class="frow">
+        <div class="field"><label class="flabel">Técnico Asignado</label>
+          <select id="ot-tech" class="fselect"><option value="">-- Sin asignar --</option>${(techs||[]).map(t=>`<option value="${t.id}">${t.full_name}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label class="flabel">Fecha Programada *</label>
+          <input type="date" id="ot-date" class="finput" value="${today}" min="${today}"/>
+        </div>
+      </div>
+      <div class="field">
+        <label class="flabel">Prioridad: <span id="prio-lbl" style="color:var(--cyan);font-weight:800;">3 — Media</span></label>
+        <input type="range" id="ot-prio" min="1" max="5" value="3" style="width:100%;accent-color:var(--cyan);margin-top:6px;"/>
+        <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:2px;"><span>1 Baja</span><span>5 Crítica</span></div>
+      </div>
+      <div class="field"><label class="flabel">Notas para el Técnico</label>
+        <textarea id="ot-notes" class="ftextarea" placeholder="Instrucciones, precauciones, herramientas requeridas..."></textarea>
+      </div>
+    </div>
+    <div class="mf">
+      <button class="btn btn-g" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-p" id="btn-save-ot">Crear Orden de Trabajo</button>
+    </div>
+  `);
+
+  const prioLabels = {'1':'1 — Baja','2':'2 — Menor','3':'3 — Media','4':'4 — Alta','5':'5 — Crítica'};
+  document.getElementById('ot-prio').addEventListener('input', e => {
+    document.getElementById('prio-lbl').textContent = prioLabels[e.target.value];
+  });
+
+  document.getElementById('btn-save-ot').addEventListener('click', async () => {
+    const assetId = document.getElementById('ot-asset').value;
+    const tplId   = document.getElementById('ot-tpl').value;
+    const techId  = document.getElementById('ot-tech').value;
+    const date    = document.getElementById('ot-date').value;
+    const prio    = parseInt(document.getElementById('ot-prio').value);
+    const notes   = document.getElementById('ot-notes').value;
+    if (!assetId || !date) { toast('Activo y fecha son obligatorios','warn'); return; }
+
+    const btn = document.getElementById('btn-save-ot');
+    btn.disabled = true; btn.textContent = 'Creando...';
+
+    const { count } = await sb.from('work_orders').select('*',{count:'exact',head:true});
+    const code = `OT-${new Date().getFullYear()}-${String((count||0)+1).padStart(4,'0')}`;
+
+    const { error } = await sb.from('work_orders').insert({
+      code, asset_id: assetId, template_id: tplId||null,
+      assigned_to: techId||null, scheduled_date: date,
+      priority: prio, notes, status: 'pending', created_by: S.profile.id,
+    });
+
+    if (error) { toast('Error: '+error.message,'error'); btn.disabled=false; btn.textContent='Crear Orden'; return; }
+    closeModal();
+    toast(`✓ ${code} creada exitosamente`,'ok');
+    await vWorkOrders();
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  VIEW: ALERTAS
+// ══════════════════════════════════════════════════════════════════
+async function vAlerts() {
+  const { data: all } = await sb.from('predictive_alerts')
+    .select('*,assets(name,code,areas(name))')
+    .order('alert_type',{ascending:true}).order('created_at',{ascending:false}).limit(100);
+
+  const active = (all||[]).filter(a => !a.is_acknowledged);
+  const acked  = (all||[]).filter(a =>  a.is_acknowledged).slice(0,10);
+
+  document.getElementById('vc').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;">
+      ${kpi('Críticas Activas', active.filter(a=>a.alert_type==='critical').length,'r','🔴','Sin reconocer')}
+      ${kpi('Advertencias',     active.filter(a=>a.alert_type==='warning').length, 'y','🟡','Sin reconocer')}
+      ${kpi('Reconocidas',      acked.length, 'g','✓','Últimas 100')}
+    </div>
+
+    ${active.length ? `
+    <div class="panel" style="margin-bottom:20px;">
+      <div class="ph">
+        <span class="pt">⚡ Alertas Sin Reconocer (${active.length})</span>
+        <button class="btn btn-g btn-sm" id="btn-ack-all">✓ Reconocer todas</button>
+      </div>
+      ${active.map(a=>`
+        <div class="ai">
+          <div class="adot ${a.alert_type}"></div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-weight:700;">${a.assets?.name||'—'}</span>
+              <span class="badge ${a.alert_type==='critical'?'br':'bw'}">${a.alert_type==='critical'?'🔴 CRÍTICO':'🟡 AVISO'}</span>
+            </div>
+            <div style="font-size:.8rem;color:var(--text2);">📍 ${a.assets?.areas?.name||'—'} · <code style="color:var(--cyan);">${a.assets?.code||'—'}</code></div>
+            <div style="margin-top:8px;background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;display:inline-flex;gap:20px;flex-wrap:wrap;font-size:.82rem;">
+              <span>Parámetro: <strong>${a.parameter_name}</strong></span>
+              <span>Valor: <strong style="color:${a.alert_type==='critical'?'#F87171':'#FCD34D'}">${a.value}</strong></span>
+              <span>Rango OK: [${a.threshold_min??'—'}, ${a.threshold_max??'—'}]</span>
+            </div>
+            <div style="font-size:.7rem;color:var(--muted);margin-top:5px;">${relT(a.created_at)}</div>
+          </div>
+          <button class="ack-btn" data-aid="${a.id}">✓ Reconocer</button>
+        </div>`).join('')}
+    </div>` : `<div class="panel"><div class="empty"><div class="empty-ico">🎉</div><p>Sin alertas activas. Todo en orden.</p></div></div>`}
+
+    ${acked.length ? `
+    <div class="panel">
+      <div class="ph"><span class="pt" style="color:var(--muted);">✓ Reconocidas Recientemente</span></div>
+      ${acked.map(a=>`
+        <div class="ai" style="opacity:.5;">
+          <div class="adot" style="background:var(--green);"></div>
+          <div style="flex:1;"><div style="font-size:.86rem;">${a.assets?.name||'—'} — ${a.parameter_name}: ${a.value}</div>
+          <div style="font-size:.7rem;color:var(--muted);">${relT(a.created_at)}</div></div>
+          <span style="font-size:.7rem;color:var(--green);">✓ OK</span>
+        </div>`).join('')}
+    </div>` : ''}
+  `;
+
+  bindAck();
+  document.getElementById('btn-ack-all')?.addEventListener('click', async () => {
+    await sb.from('predictive_alerts').update({ is_acknowledged:true, acknowledged_by:S.profile.id }).eq('is_acknowledged',false);
+    toast('Todas las alertas reconocidas','ok');
+    await vAlerts();
+    updateBadge();
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  VIEW: ASSETS
+// ══════════════════════════════════════════════════════════════════
+async function vAssets() {
+  const { data: assets } = await sb.from('assets')
+    .select('*,areas(name)')
+    .order('criticality',{ascending:true}).order('name');
+
+  document.getElementById('vc').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <span style="color:var(--muted);font-size:.86rem;">${assets?.length??0} activos registrados</span>
+      <button class="btn btn-p" id="btn-add-asset">+ Nuevo Activo</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;">
+      ${(assets||[]).map(a=>`
+        <div class="panel" style="cursor:pointer;transition:border-color .2s;"
+          onmouseover="this.style.borderColor='var(--cyan)'" onmouseout="this.style.borderColor='var(--border)'">
+          <div style="padding:16px 18px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+              <code style="font-size:.7rem;color:var(--muted);">${a.code}</code>
+              <span class="badge ${a.criticality==='high'?'br':a.criticality==='med'?'bw':'bd'}" style="font-size:.65rem;">
+                ${a.criticality==='high'?'🔴 Alta':a.criticality==='med'?'🟡 Media':'🟢 Baja'}
+              </span>
+            </div>
+            <div style="font-size:1rem;font-weight:700;margin-bottom:4px;">${a.name}</div>
+            <div style="font-size:.8rem;color:var(--text2);">📍 ${a.areas?.name||'—'}</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:3px;">${[a.brand,a.model].filter(Boolean).join(' ')||'—'}</div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:.72rem;color:var(--muted);">${a.asset_type}</span>
+              <span style="font-size:.72rem;color:var(--cyan);font-weight:600;">${a.status||'active'}</span>
+            </div>
+          </div>
+        </div>`).join('')||`
+        <div class="empty" style="grid-column:1/-1;">
+          <div class="empty-ico">⚙️</div>
+          <p style="font-weight:600;margin-bottom:6px;">Sin activos registrados</p>
+          <p style="font-size:.84rem;">Usa el módulo Importar para cargar tus equipos desde Excel</p>
+          <button class="btn btn-p" style="margin-top:16px;" onclick="setViewG('import')">📥 Ir a Importar</button>
+        </div>`}
+    </div>
+  `;
+
+  document.getElementById('btn-add-asset')?.addEventListener('click', () => toast('Editor de activos — próximamente','info'));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  VIEW: IMPORT (SheetJS — 100% en browser)
+// ══════════════════════════════════════════════════════════════════
+function vImport() {
+  document.getElementById('vc').innerHTML = `
+    <div style="max-width:800px;margin:0 auto;">
+      <!-- Info -->
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="ph"><span class="pt">📥 Importación Masiva — Sin costo de servidor</span></div>
+        <div style="padding:20px;">
+          <p style="color:var(--text2);font-size:.88rem;margin-bottom:16px;">
+            El archivo se procesa <strong style="color:var(--cyan);">100% en tu navegador</strong> con SheetJS. 
+            Nombra las hojas exactamente como se muestra y usa las columnas con <code style="color:var(--yellow);">*</code> como obligatorias.
+          </p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+            ${[
+              ['1. AREAS',              'code*, name*, description, parent_code'],
+              ['2. ASSETS',             'code*, name*, area_code*, asset_type*, brand, model, serial, install_date, criticality*'],
+              ['3. THRESHOLDS',         'asset_code*, parameter*, unit*, min_value, max_value, warning_min, warning_max'],
+              ['4. CHECKLIST_TEMPLATES','template_code*, template_name*, asset_type*, item_order*, item_description*, item_type*, unit, is_predictive'],
+            ].map(([s,c])=>`
+              <div style="background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;">
+                <div style="font-family:monospace;font-weight:700;color:var(--cyan);font-size:.82rem;margin-bottom:4px;">${s}</div>
+                <div style="font-size:.72rem;color:var(--muted);font-family:monospace;">${c}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- Drop Zone -->
+      <div class="drop" id="dropzone">
+        <div style="font-size:3rem;margin-bottom:14px;">📊</div>
+        <div style="font-size:1.05rem;font-weight:700;color:var(--text);margin-bottom:6px;">Arrastra tu archivo Excel aquí</div>
+        <div style="font-size:.86rem;color:var(--muted);margin-bottom:18px;">Soporta .xlsx y .csv · Se procesa en el navegador</div>
+        <button class="btn btn-p" onclick="document.getElementById('xlinput').click()">Seleccionar Archivo</button>
+        <input type="file" id="xlinput" accept=".xlsx,.xls,.csv" style="display:none;"/>
+      </div>
+
+      <div id="import-results" style="margin-top:20px;"></div>
+    </div>
+  `;
+
+  const zone = document.getElementById('dropzone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); readXlsx(e.dataTransfer.files[0]); });
+  document.getElementById('xlinput').addEventListener('change', e => e.target.files[0] && readXlsx(e.target.files[0]));
+}
+
+function readXlsx(file) {
+  const results = document.getElementById('import-results');
+  results.innerHTML = `<div class="panel"><div style="padding:20px;text-align:center;color:var(--muted);">⌛ Leyendo archivo...</div></div>`;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type:'array', cellDates:true });
+      S.importData = {};
+      wb.SheetNames.forEach(n => { S.importData[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { defval:null }); });
+      renderPreview();
+    } catch(err) {
+      results.innerHTML = `<div class="panel"><div style="padding:20px;color:#F87171;text-align:center;">❌ Error: ${err.message}</div></div>`;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderPreview() {
+  const res = document.getElementById('import-results');
+  const sheets = Object.entries(S.importData || {});
+  if (!sheets.length) { res.innerHTML = `<div class="panel"><div style="padding:20px;color:var(--muted);text-align:center;">El archivo no contiene hojas con datos</div></div>`; return; }
+
+  res.innerHTML = `
+    <div class="panel">
+      <div class="ph"><span class="pt">Vista previa del archivo</span><button class="btn btn-p" id="btn-run">🚀 Ejecutar Importación</button></div>
+      <div style="padding:20px;">
+        ${sheets.map(([name,rows])=>`
+          <div style="margin-bottom:20px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <code style="font-weight:800;color:var(--cyan);">${name}</code>
+              <span class="badge bi">${rows.length} filas</span>
+            </div>
+            <div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px;">
+              <table style="font-size:.76rem;">
+                <thead><tr>${Object.keys(rows[0]||{}).map(k=>`<th>${k}</th>`).join('')}</tr></thead>
+                <tbody>
+                  ${rows.slice(0,3).map(row=>`<tr>${Object.values(row).map(v=>`<td style="max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v??'—'}</td>`).join('')}</tr>`).join('')}
+                  ${rows.length>3?`<tr><td colspan="99" style="text-align:center;color:var(--muted);font-style:italic;padding:8px;">+${rows.length-3} filas más...</td></tr>`:''}
+                </tbody>
+              </table>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div id="import-prog" style="margin-top:16px;display:none;">
+      <div class="panel"><div style="padding:20px;">
+        <div style="font-weight:600;margin-bottom:10px;" id="imp-msg">Importando...</div>
+        <div class="prog-wrap"><div class="prog-fill" id="imp-bar" style="width:0%"></div></div>
+        <div id="imp-log" style="margin-top:14px;font-size:.78rem;color:var(--muted);max-height:160px;overflow-y:auto;font-family:monospace;display:flex;flex-direction:column;gap:3px;"></div>
+      </div></div>
+    </div>
+  `;
+  document.getElementById('btn-run').addEventListener('click', runImport);
+}
+
+async function runImport() {
+  const data = S.importData || {};
+  const btn  = document.getElementById('btn-run');
+  const prog = document.getElementById('import-prog');
+  const bar  = document.getElementById('imp-bar');
+  const msg  = document.getElementById('imp-msg');
+  const log  = document.getElementById('imp-log');
+
+  btn.disabled = true; prog.style.display = 'block';
+
+  const addLog = (text, ok=true) => {
+    log.innerHTML += `<div style="color:${ok?'#34D399':'#F87171'};">${text}</div>`;
+    log.scrollTop = log.scrollHeight;
+  };
+
+  const steps = ['1. AREAS','2. ASSETS','3. THRESHOLDS','4. CHECKLIST_TEMPLATES'];
+  let done = 0;
+
+  for (const step of steps) {
+    const rows = data[step];
+    if (!rows?.length) { done++; bar.style.width=(done/steps.length*100)+'%'; continue; }
+    msg.textContent = `Importando ${step} (${rows.length} filas)...`;
+    let ok = 0, err = 0;
+
+    if (step === '1. AREAS') {
+      for (const r of rows) {
+        const code = r['code*'] || r.code;
+        const name = r['name*'] || r.name;
+        if (!code || !name) { err++; addLog(`✗ Fila sin code/name`, false); continue; }
+        const { error } = await sb.from('areas').upsert({ code, name, description:r.description||null }, { onConflict:'code' });
+        error ? (err++, addLog(`✗ AREA ${code}: ${error.message}`, false)) : ok++;
+      }
+    }
+
+    if (step === '2. ASSETS') {
+      for (const r of rows) {
+        const code = r['code*']||r.code;
+        const areaCode = r['area_code*']||r.area_code;
+        const { data: area } = await sb.from('areas').select('id').eq('code', areaCode).maybeSingle();
+        if (!area) { err++; addLog(`✗ ASSET ${code}: Área '${areaCode}' no existe`, false); continue; }
+        const { error } = await sb.from('assets').upsert({
+          code, name:r['name*']||r.name, area_id:area.id,
+          asset_type:r['asset_type*']||r.asset_type, brand:r.brand||null,
+          model:r.model||null, serial_number:r.serial||null,
+          install_date:r.install_date||null,
+          criticality:r['criticality*']||r.criticality||'med', status:'active'
+        }, { onConflict:'code' });
+        error ? (err++, addLog(`✗ ASSET ${code}: ${error.message}`, false)) : ok++;
+      }
+    }
+
+    if (step === '3. THRESHOLDS') {
+      for (const r of rows) {
+        const assetCode = r['asset_code*']||r.asset_code;
+        const { data: asset } = await sb.from('assets').select('id').eq('code',assetCode).maybeSingle();
+        if (!asset) { err++; addLog(`✗ THRESHOLD: Activo '${assetCode}' no existe`, false); continue; }
+        const { error } = await sb.from('asset_thresholds').upsert({
+          asset_id:asset.id, parameter_name:r['parameter*']||r.parameter,
+          unit:r['unit*']||r.unit||null, min_value:r.min_value??null,
+          max_value:r.max_value??null, warning_min:r.warning_min??null,
+          warning_max:r.warning_max??null, is_active:true
+        }, { onConflict:'asset_id,parameter_name' });
+        error ? (err++, addLog(`✗ THRESHOLD ${assetCode}: ${error.message}`, false)) : ok++;
+      }
+    }
+
+    if (step === '4. CHECKLIST_TEMPLATES') {
+      // Agrupar por template_code
+      const grouped = {};
+      for (const r of rows) {
+        const tc = r['template_code*']||r.template_code;
+        if (!tc) continue;
+        if (!grouped[tc]) grouped[tc] = { name: r['template_name*']||r.template_name, asset_type: r['asset_type*']||r.asset_type, items:[] };
+        grouped[tc].items.push(r);
+      }
+      for (const [tc, tpl] of Object.entries(grouped)) {
+        const { data: existing } = await sb.from('checklist_templates').upsert({ name:tpl.name, asset_type:tpl.asset_type, is_active:true, created_by:S.profile.id }, { onConflict:'name' }).select().single();
+        if (!existing) { err++; addLog(`✗ TEMPLATE ${tc}: error al crear`, false); continue; }
+        // Items
+        for (let i=0; i<tpl.items.length; i++) {
+          const it = tpl.items[i];
+          const { error: ie } = await sb.from('checklist_items').upsert({
+            template_id:existing.id, order_index:i+1,
+            description:it['item_description*']||it.item_description,
+            item_type:it['item_type*']||it.item_type||'check',
+            unit:it.unit||null,
+            is_predictive: String(it.is_predictive).toLowerCase()==='true',
+            required:true
+          }, { onConflict:'template_id,order_index' });
+          if (ie) { err++; addLog(`✗ ITEM ${i+1} de ${tc}: ${ie.message}`, false); } else ok++;
+        }
+      }
+    }
+
+    addLog(`✓ ${step}: ${ok} importados${err>0?' · '+err+' errores':''}`);
+    done++;
+    bar.style.width = (done/steps.length*100)+'%';
+  }
+
+  msg.textContent = '✅ Importación completada';
+  btn.textContent = '✓ Listo';
+  toast('Importación finalizada','ok');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  REALTIME
+// ══════════════════════════════════════════════════════════════════
+function startRealtime() {
+  const dot = document.getElementById('rt-dot');
+  sb.channel('planner-rt')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'predictive_alerts'}, p => {
+      const a = p.new;
+      toast(`🚨 ${a.alert_type.toUpperCase()}: ${a.parameter_name} = ${a.value}`, a.alert_type==='critical'?'error':'warn');
+      updateBadge();
+      if (S.view==='dashboard') vDashboard();
+    })
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_orders'}, () => {
+      if (S.view==='dashboard') vDashboard();
+    })
+    .subscribe(status => {
+      if (status==='SUBSCRIBED') { dot.style.background='var(--green)'; dot.style.boxShadow='0 0 6px var(--green)'; }
+      else { dot.style.background='var(--muted)'; dot.style.boxShadow='none'; }
+    });
+}
+
+async function updateBadge() {
+  const { count } = await sb.from('predictive_alerts').select('*',{count:'exact',head:true}).eq('is_acknowledged',false);
+  ['alert-badge-nav'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = count||'';
+    el.style.display = count > 0 ? 'inline-block' : 'none';
+  });
+}
+
+// ── ACK BUTTONS ───────────────────────────────────────────────────
+function bindAck() {
+  document.querySelectorAll('[data-aid]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await sb.from('predictive_alerts').update({ is_acknowledged:true, acknowledged_by:S.profile.id }).eq('id',btn.dataset.aid);
+      toast('Alerta reconocida','ok');
+      updateBadge();
+      if (S.view==='dashboard') vDashboard();
+      if (S.view==='alerts')    vAlerts();
+    });
+  });
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────
+function openModal(html) { document.getElementById('modal-box').innerHTML = html; document.getElementById('overlay').classList.add('open'); }
+window.closeModal = () => document.getElementById('overlay').classList.remove('open');
+document.getElementById('overlay').addEventListener('click', e => { if (e.target===e.currentTarget) closeModal(); });
+
+// ── TOAST ─────────────────────────────────────────────────────────
+function toast(msg, type='ok') {
+  const el = document.createElement('div');
+  el.className = `toast ${{ok:'tok',warn:'twn',error:'ter',info:'tin'}[type]||'tin'}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────
+function stBadge(s) {
+  const m = {pending:['bp','Pendiente'],in_progress:['bi','En Curso'],done:['bd','Completada'],cancelled:['bc','Cancelada']};
+  const [cls,label] = m[s]||['bc',s];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+function priColor(p) { return {5:'#EF4444',4:'#F59E0B',3:'#3B82F6',2:'#8B5CF6',1:'#10B981'}[p]||'#6B7280'; }
+function fmtDate(d) { if(!d) return '—'; return new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}); }
+function relT(ts) {
+  if (!ts) return '—';
+  const s = (Date.now()-new Date(ts))/1000;
+  if (s<60)    return 'Hace un momento';
+  if (s<3600)  return `Hace ${Math.round(s/60)} min`;
+  if (s<86400) return `Hace ${Math.round(s/3600)} h`;
+  return `Hace ${Math.round(s/86400)} días`;
+}
+
+// ── GLOBAL EVENTS ─────────────────────────────────────────────────
+function bindGlobal() {
+  document.querySelectorAll('.nav-item[data-view]').forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
+  document.getElementById('btn-refresh').addEventListener('click', () => setView(S.view));
+  document.getElementById('btn-new-ot').addEventListener('click', openCreateOT);
+  document.getElementById('btn-logout').addEventListener('click', async () => { await sb.auth.signOut(); redirect('../index.html'); });
+  const ham = document.getElementById('btn-ham');
+  const sb_ = document.getElementById('sidebar');
+  ham.addEventListener('click', () => sb_.classList.toggle('open'));
+  if (window.innerWidth<=640) ham.style.display='block';
+  window.addEventListener('resize', () => { if(window.innerWidth>640){sb_.classList.remove('open'); ham.style.display='none';} else ham.style.display='block'; });
+}
+
+// expose to onclick attrs
+window.setViewG    = setView;
+window.openAckOT   = (id) => toast('Editor de OT — próximamente','info');
+
+// ── START ─────────────────────────────────────────────────────────
+init().catch(err => {
+  document.body.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:12px;color:#EF4444;font-family:sans-serif;">
+    <div style="font-size:2rem;">⚠️</div><div style="font-weight:700;">${err.message}</div>
+    <a href="../index.html" style="color:#00C8FF;margin-top:8px;">← Volver al Login</a></div>`;
+  console.error(err);
+});
+</script>
+</body>
+</html>

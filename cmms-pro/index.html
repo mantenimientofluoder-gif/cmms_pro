@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CMMS Pro — Acceso</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --amber: #F59E0B;
+      --amber-dim: #92400E;
+      --ink: #0C0C0E;
+      --surface: #141418;
+      --surface2: #1C1C22;
+      --border: #2A2A35;
+      --muted: #5A5A72;
+      --text: #E8E8F0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--ink);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      overflow: hidden;
+    }
+    h1, h2, .heading {
+      font-family: 'Barlow Condensed', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    /* ── PANEL IZQUIERDO ── */
+    .brand-panel {
+      width: 45%;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 48px;
+      position: relative;
+      overflow: hidden;
+    }
+    .brand-panel::before {
+      content: '';
+      position: absolute;
+      top: -120px; left: -80px;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #F59E0B18 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .brand-panel::after {
+      content: '';
+      position: absolute;
+      bottom: 0; right: -60px;
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, #F59E0B08 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .grid-lines {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 60px 60px;
+      opacity: 0.35;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 40%, transparent 100%);
+    }
+    .stat-row {
+      display: flex;
+      gap: 32px;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-item { display: flex; flex-direction: column; gap: 4px; }
+    .stat-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--amber);
+      line-height: 1;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    /* ── PANEL DERECHO ── */
+    .form-panel {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 32px;
+      background: var(--ink);
+    }
+    .form-card {
+      width: 100%;
+      max-width: 400px;
+    }
+
+    /* ── INPUTS ── */
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .field-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      padding: 14px 16px;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+    .field-input:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px #F59E0B18;
+    }
+    .field-input::placeholder { color: #3A3A4A; }
+    .field-input.error { border-color: #EF4444; box-shadow: 0 0 0 3px #EF444418; }
+
+    /* ── BOTÓN ── */
+    .btn-login {
+      width: 100%;
+      padding: 15px;
+      background: var(--amber);
+      color: #000;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-login:hover:not(:disabled) {
+      background: #FBB040;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px #F59E0B33;
+    }
+    .btn-login:active:not(:disabled) { transform: translateY(0); }
+    .btn-login:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── ALERT ── */
+    .alert-error {
+      background: #1C0A0A;
+      border: 1px solid #7F1D1D;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      color: #FCA5A5;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── SPINNER ── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid #00000040;
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── FEATURE CHIPS ── */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #1C1C22;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-size: 0.8rem;
+      color: #8888AA;
+    }
+    .chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      body { flex-direction: column; overflow: auto; }
+      .brand-panel { width: 100%; padding: 32px 24px; border-right: none; border-bottom: 1px solid var(--border); }
+      .form-panel { padding: 32px 20px; }
+      .stat-num { font-size: 1.5rem; }
+    }
+
+    /* ── FADE IN ── */
+    .fade-in { animation: fadeIn 0.5s ease both; }
+    .fade-in-1 { animation-delay: 0.05s; }
+    .fade-in-2 { animation-delay: 0.1s; }
+    .fade-in-3 { animation-delay: 0.15s; }
+    .fade-in-4 { animation-delay: 0.22s; }
+    .fade-in-5 { animation-delay: 0.3s; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════ PANEL IZQUIERDO: BRANDING ═══════════ -->
+  <div class="brand-panel">
+    <div class="grid-lines"></div>
+
+    <!-- Logo -->
+    <div style="position:relative; z-index:1;">
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:48px;">
+        <div style="width:42px;height:42px;background:var(--amber);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;">⚙</div>
+        <div>
+          <div class="heading" style="font-size:1.4rem;font-weight:900;color:var(--text);">CMMS Pro</div>
+          <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;">Gestión de Mantenimiento</div>
+        </div>
+      </div>
+
+      <h1 class="heading" style="font-size:clamp(2.5rem,5vw,4rem);font-weight:900;line-height:0.95;color:var(--text);margin-bottom:12px;">
+        Control Total.<br/>
+        <span style="color:var(--amber);">Cero Papel.</span>
+      </h1>
+      <p style="font-size:0.95rem;color:var(--muted);line-height:1.6;max-width:320px;margin-top:16px;">
+        Mantenimiento preventivo y predictivo para equipos industriales. Alertas en tiempo real, checklists digitales y análisis de tendencias.
+      </p>
+
+      <!-- Features -->
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:32px;">
+        <span class="chip"><span class="chip-dot"></span>Predictivo IA</span>
+        <span class="chip"><span class="chip-dot"></span>10 Terminales</span>
+        <span class="chip"><span class="chip-dot"></span>Fotos en campo</span>
+        <span class="chip"><span class="chip-dot"></span>$0 Infra</span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div style="position:relative;z-index:1;">
+      <div style="height:1px;background:var(--border);margin-bottom:24px;"></div>
+      <div class="stat-row">
+        <div class="stat-item">
+          <span class="stat-num">12</span>
+          <span class="stat-label">Tablas BD</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">2</span>
+          <span class="stat-label">Roles</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">∞</span>
+          <span class="stat-label">Activos</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">RT</span>
+          <span class="stat-label">Alertas</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ PANEL DERECHO: FORMULARIO ═══════════ -->
+  <div class="form-panel">
+    <div class="form-card">
+
+      <div class="fade-in fade-in-1" style="margin-bottom:32px;">
+        <h2 class="heading" style="font-size:2rem;font-weight:900;color:var(--text);">Iniciar Sesión</h2>
+        <p style="font-size:0.88rem;color:var(--muted);margin-top:4px;">Ingresa tus credenciales para continuar</p>
+      </div>
+
+      <!-- Error Alert -->
+      <div id="error-alert" class="alert-error" style="display:none;margin-bottom:20px;">
+        <span>⚠</span>
+        <span id="error-msg">Error de autenticación</span>
+      </div>
+
+      <!-- Form -->
+      <form id="login-form" style="display:flex;flex-direction:column;gap:20px;">
+
+        <div class="field-group fade-in fade-in-2">
+          <label class="field-label" for="email">Correo electrónico</label>
+          <input
+            id="email"
+            type="email"
+            class="field-input"
+            placeholder="usuario@empresa.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="field-group fade-in fade-in-3">
+          <label class="field-label" for="password">Contraseña</label>
+          <div style="position:relative;">
+            <input
+              id="password"
+              type="password"
+              class="field-input"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required
+              style="padding-right:44px;"
+            />
+            <button type="button" id="toggle-pw"
+              style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;padding:4px;"
+              onclick="togglePassword()"
+            >👁</button>
+          </div>
+        </div>
+
+        <div class="fade-in fade-in-4" style="margin-top:8px;">
+          <button type="submit" class="btn-login" id="login-btn">
+            <span id="btn-text">Ingresar al Sistema</span>
+            <div id="btn-spinner" class="spinner" style="display:none;"></div>
+          </button>
+        </div>
+
+      </form>
+
+      <div class="fade-in fade-in-5" style="margin-top:28px;padding-top:24px;border-top:1px solid var(--border);">
+        <p style="font-size:0.78rem;color:var(--muted);text-align:center;">
+          ¿Problemas para acceder? Contacta al Administrador del sistema
+        </p>
+        <!-- Role indicator (debug/demo - remove in prod) -->
+        <div style="margin-top:16px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;">
+          <p style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:8px;">Accesos demo</p>
+          <div style="font-size:0.8rem;color:#5A5A72;font-family:monospace;">
+            <div>👔 admin@empresa.com / admin123</div>
+            <div style="margin-top:4px;">🔧 tecnico@empresa.com / tec123</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════ SCRIPTS ═══════════ -->
+  <script type="module">
+    // ── CONFIG (reemplaza con tus valores de Supabase) ──
+    const SUPABASE_URL  = 'https://sxcxlgqaymzguugjzzdp.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN4Y3hsZ3FheW16Z3V1Z2p6emRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMjQ3OTMsImV4cCI6MjA5NTkwMDc5M30.YLxVFGjLpQODnHAvKm_g1bfS7fsHKCH_7upuKdaXqfc';
+
+    // ── Supabase Client ──
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+    // ── Si ya hay sesión activa → redirigir ──
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) redirectByRole(session.user.id);
+
+    // ── Helpers UI ──
+    const emailEl  = document.getElementById('email');
+    const passEl   = document.getElementById('password');
+    const btnEl    = document.getElementById('login-btn');
+    const btnText  = document.getElementById('btn-text');
+    const spinner  = document.getElementById('btn-spinner');
+    const errBox   = document.getElementById('error-alert');
+    const errMsg   = document.getElementById('error-msg');
+
+    function showError(msg) {
+      errMsg.textContent = msg;
+      errBox.style.display = 'flex';
+      [emailEl, passEl].forEach(el => el.classList.add('error'));
+      setTimeout(() => errBox.style.display = 'none', 5000);
+    }
+    function clearError() {
+      errBox.style.display = 'none';
+      [emailEl, passEl].forEach(el => el.classList.remove('error'));
+    }
+    function setLoading(on) {
+      btnEl.disabled = on;
+      btnText.textContent = on ? 'Verificando...' : 'Ingresar al Sistema';
+      spinner.style.display = on ? 'block' : 'none';
+    }
+
+    // ── Redirigir según rol ──
+    async function redirectByRole(userId) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (!profile) {
+        showError('Perfil de usuario no encontrado. Contacta al administrador.');
+        await supabase.auth.signOut();
+        return;
+      }
+      if (profile.role === 'admin') {
+        window.location.href = './admin/dashboard.html';
+      } else {
+        window.location.href = './technician/app.html';
+      }
+    }
+
+    // ── Submit ──
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      setLoading(true);
+
+      const email    = emailEl.value.trim();
+      const password = passEl.value;
+
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+        if (error) {
+          const msgs = {
+            'Invalid login credentials': 'Correo o contraseña incorrectos.',
+            'Email not confirmed':        'Confirma tu correo antes de ingresar.',
+            'Too many requests':          'Demasiados intentos. Espera un momento.',
+          };
+          showError(msgs[error.message] || `Error: ${error.message}`);
+          return;
+        }
+        await redirectByRole(data.user.id);
+      } catch (err) {
+        showError('Error de conexión. Verifica tu internet.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // ── Limpiar errores al escribir ──
+    [emailEl, passEl].forEach(el => el.addEventListener('input', clearError));
+
+    // ── Exponer togglePassword ──
+    window.togglePassword = () => {
+      passEl.type = passEl.type === 'password' ? 'text' : 'password';
+    };
+  </script>
+</body>
+</html>

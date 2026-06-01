@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CMMS Pro — Generar Plantilla Excel</title>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    body { font-family: 'DM Sans', sans-serif; background: #0B0F19; color: #E2EBF8; min-height: 100vh; }
+    .H { font-family: 'Barlow Condensed', sans-serif; }
+    .card { background: #111827; border: 1px solid #1F2D45; border-radius: 14px; }
+    .sheet-tab { padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: .82rem; font-weight: 600; transition: all .15s; border: 1px solid transparent; }
+    .sheet-tab.active { background: rgba(0,200,255,.1); color: #00C8FF; border-color: rgba(0,200,255,.2); }
+    .sheet-tab:not(.active) { color: #4B5E7A; }
+    .sheet-tab:not(.active):hover { color: #8FA3BF; background: #1A2235; }
+    th { padding: 9px 14px; text-align: left; font-size: .68rem; font-weight: 800; color: #4B5E7A; text-transform: uppercase; letter-spacing: .08em; background: #182030; border-bottom: 1px solid #1F2D45; white-space: nowrap; }
+    td { padding: 9px 14px; font-size: .82rem; border-bottom: 1px solid #111827; vertical-align: top; }
+    td.req { color: #00C8FF; font-weight: 600; font-family: monospace; }
+    td.opt { color: #4B5E7A; font-family: monospace; }
+    td.ex  { color: #A3E635; font-family: monospace; font-size: .78rem; }
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 100px; font-size: .68rem; font-weight: 700; }
+    .req-badge { background: #0A1520; color: #60A5FA; border: 1px solid #1E3A5F; }
+    .opt-badge { background: #1A1A1A; color: #6B7280; border: 1px solid #374151; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 10px; border: none; font-family: 'DM Sans', sans-serif; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn-cyan { background: #00C8FF; color: #000; font-size: .95rem; }
+    .btn-cyan:hover { background: #33D4FF; box-shadow: 0 6px 20px rgba(0,200,255,.3); transform: translateY(-1px); }
+    ::-webkit-scrollbar { height: 4px; width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #1F2D45; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div style="max-width:1000px; margin:0 auto; padding:32px 20px;">
+
+  <!-- Header -->
+  <div style="display:flex; align-items:center; gap:14px; margin-bottom:32px;">
+    <div style="width:46px;height:46px;background:#00C8FF;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#000;">⚙</div>
+    <div>
+      <div class="H" style="font-size:1.6rem;font-weight:900;color:#E2EBF8;">Generador de Plantilla Excel</div>
+      <div style="font-size:.82rem;color:#4B5E7A;">CMMS Pro — Carga masiva · Formato correcto garantizado</div>
+    </div>
+    <div style="margin-left:auto;">
+      <button class="btn btn-cyan" id="btn-download">
+        ⬇ Descargar Plantilla .xlsx
+      </button>
+    </div>
+  </div>
+
+  <!-- Info banner -->
+  <div style="background:#0A1520;border:1px solid #1E3A5F;border-radius:12px;padding:16px 20px;margin-bottom:24px;display:flex;gap:14px;align-items:flex-start;">
+    <span style="font-size:1.3rem;margin-top:1px;">ℹ️</span>
+    <div style="font-size:.86rem;color:#8FA3BF;line-height:1.6;">
+      Descarga la plantilla, completa los datos en cada hoja manteniendo los <strong style="color:#00C8FF;">nombres de columna exactos</strong> y las 
+      <strong style="color:#00C8FF;">hojas en orden</strong>. Las columnas marcadas <span class="badge req-badge">Requerido</span> son obligatorias. 
+      Luego cárgala desde <code style="color:#A3E635;">Admin → Importar Excel</code> en el sistema.
+    </div>
+  </div>
+
+  <!-- Sheet Tabs -->
+  <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">
+    <button class="sheet-tab active" data-sheet="0">📁 1. AREAS</button>
+    <button class="sheet-tab" data-sheet="1">⚙️ 2. ASSETS</button>
+    <button class="sheet-tab" data-sheet="2">🎯 3. THRESHOLDS</button>
+    <button class="sheet-tab" data-sheet="3">📋 4. CHECKLIST_TEMPLATES</button>
+  </div>
+
+  <!-- Sheet previews -->
+  <div id="sheet-panels">
+
+    <!-- SHEET 0: AREAS -->
+    <div class="card" data-panel="0">
+      <div style="padding:16px 20px;border-bottom:1px solid #1F2D45;display:flex;align-items:center;gap:12px;">
+        <span style="font-family:'Barlow Condensed';font-weight:800;font-size:1rem;color:#00C8FF;">Hoja: 1. AREAS</span>
+        <span style="font-size:.8rem;color:#4B5E7A;">Jerarquía de zonas / plantas / sectores</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;">
+          <thead>
+            <tr>
+              <th>Columna</th><th>Tipo</th><th>Requerido</th><th>Descripción</th><th>Ejemplo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="req">code*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Código único del área (sin espacios)</td><td class="ex">PLANTA-1</td></tr>
+            <tr><td class="req">name*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Nombre descriptivo del área</td><td class="ex">Planta Principal Norte</td></tr>
+            <tr><td class="opt">description</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Descripción adicional</td><td class="ex">Edificio de producción</td></tr>
+            <tr><td class="opt">parent_code</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">code del área padre (dejar vacío si es raíz)</td><td class="ex">COMPLEJO-A</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:14px 20px;border-top:1px solid #1F2D45;">
+        <div style="font-size:.72rem;font-weight:700;color:#4B5E7A;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;">Datos de ejemplo:</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;font-size:.78rem;">
+            <thead><tr><th>code*</th><th>name*</th><th>description</th><th>parent_code</th></tr></thead>
+            <tbody>
+              <tr><td class="ex">PLANTA-1</td><td class="ex">Planta Principal</td><td class="ex">Edificio norte</td><td class="ex"></td></tr>
+              <tr><td class="ex">UTIL</td><td class="ex">Sala de Utilidades</td><td class="ex">Compresores y bombas</td><td class="ex">PLANTA-1</td></tr>
+              <tr><td class="ex">CALDERA</td><td class="ex">Sala de Calderas</td><td class="ex">Generación de vapor</td><td class="ex">PLANTA-1</td></tr>
+              <tr><td class="ex">PLANTA-2</td><td class="ex">Planta Auxiliar</td><td class="ex">Servicios generales</td><td class="ex"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEET 1: ASSETS -->
+    <div class="card" data-panel="1" style="display:none;">
+      <div style="padding:16px 20px;border-bottom:1px solid #1F2D45;display:flex;align-items:center;gap:12px;">
+        <span style="font-family:'Barlow Condensed';font-weight:800;font-size:1rem;color:#00C8FF;">Hoja: 2. ASSETS</span>
+        <span style="font-size:.8rem;color:#4B5E7A;">Equipos y activos industriales</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;">
+          <thead><tr><th>Columna</th><th>Tipo</th><th>Requerido</th><th>Descripción</th><th>Ejemplo</th></tr></thead>
+          <tbody>
+            <tr><td class="req">code*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Código único del activo (TAG)</td><td class="ex">EQ-001</td></tr>
+            <tr><td class="req">name*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Nombre completo del equipo</td><td class="ex">Compresor Atlas GA37</td></tr>
+            <tr><td class="req">area_code*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">code del área donde está el equipo (debe existir en hoja 1)</td><td class="ex">UTIL</td></tr>
+            <tr><td class="req">asset_type*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Tipo de activo (en inglés, sin espacios)</td><td class="ex">COMPRESSOR</td></tr>
+            <tr><td class="opt">brand</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Marca del fabricante</td><td class="ex">Atlas Copco</td></tr>
+            <tr><td class="opt">model</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Modelo del equipo</td><td class="ex">GA37</td></tr>
+            <tr><td class="opt">serial</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Número de serie</td><td class="ex">SN-2021-00123</td></tr>
+            <tr><td class="opt">install_date</td><td class="opt">fecha</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Fecha instalación (YYYY-MM-DD)</td><td class="ex">2021-03-15</td></tr>
+            <tr><td class="req">criticality*</td><td class="opt">enum</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Nivel de criticidad: high | med | low</td><td class="ex">high</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:14px 20px;border-top:1px solid #1F2D45;">
+        <div style="font-size:.72rem;font-weight:700;color:#4B5E7A;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;">Tipos de activo sugeridos (asset_type):</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${['COMPRESSOR','PUMP','MOTOR','BOILER','FAN','CONVEYOR','CHILLER','GENERATOR','TRANSFORMER','HVAC','VALVE','HEAT_EXCHANGER'].map(t=>`<code style="background:#182030;border:1px solid #1F2D45;padding:3px 10px;border-radius:6px;font-size:.75rem;color:#A3E635;">${t}</code>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEET 2: THRESHOLDS -->
+    <div class="card" data-panel="2" style="display:none;">
+      <div style="padding:16px 20px;border-bottom:1px solid #1F2D45;display:flex;align-items:center;gap:12px;">
+        <span style="font-family:'Barlow Condensed';font-weight:800;font-size:1rem;color:#00C8FF;">Hoja: 3. THRESHOLDS</span>
+        <span style="font-size:.8rem;color:#4B5E7A;">Umbrales predictivos por activo y parámetro</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;">
+          <thead><tr><th>Columna</th><th>Tipo</th><th>Requerido</th><th>Descripción</th><th>Ejemplo</th></tr></thead>
+          <tbody>
+            <tr><td class="req">asset_code*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">code del activo (debe existir en hoja 2)</td><td class="ex">EQ-001</td></tr>
+            <tr><td class="req">parameter*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Nombre EXACTO del parámetro (debe coincidir con ítem del checklist)</td><td class="ex">Temperatura del aceite</td></tr>
+            <tr><td class="req">unit*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Unidad de medida</td><td class="ex">°C</td></tr>
+            <tr><td class="opt">min_value</td><td class="opt">número</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Valor mínimo CRÍTICO (alerta crítica si se baja)</td><td class="ex">40</td></tr>
+            <tr><td class="opt">max_value</td><td class="opt">número</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Valor máximo CRÍTICO (alerta crítica si se supera)</td><td class="ex">95</td></tr>
+            <tr><td class="opt">warning_min</td><td class="opt">número</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Mínimo de advertencia (zona amarilla)</td><td class="ex">50</td></tr>
+            <tr><td class="opt">warning_max</td><td class="opt">número</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Máximo de advertencia (zona amarilla)</td><td class="ex">85</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:14px 20px;border-top:1px solid #1F2D45;background:#080F1A;border-radius:0 0 14px 14px;">
+        <div style="font-size:.8rem;color:#4B5E7A;line-height:1.7;">
+          <strong style="color:#F59E0B;">⚠ Importante:</strong> El campo <code style="color:#A3E635;">parameter*</code> debe coincidir (sin distinción mayúsculas) 
+          con la <code style="color:#A3E635;">description</code> del ítem de checklist marcado como <code style="color:#00C8FF;">is_predictive = TRUE</code>. 
+          Rango de colores: 🟢 OK → 🟡 warning_min/max → 🔴 min_value/max_value
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEET 3: CHECKLIST_TEMPLATES -->
+    <div class="card" data-panel="3" style="display:none;">
+      <div style="padding:16px 20px;border-bottom:1px solid #1F2D45;display:flex;align-items:center;gap:12px;">
+        <span style="font-family:'Barlow Condensed';font-weight:800;font-size:1rem;color:#00C8FF;">Hoja: 4. CHECKLIST_TEMPLATES</span>
+        <span style="font-size:.8rem;color:#4B5E7A;">Plantillas y sus ítems (una fila por ítem)</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;">
+          <thead><tr><th>Columna</th><th>Tipo</th><th>Requerido</th><th>Descripción</th><th>Ejemplo</th></tr></thead>
+          <tbody>
+            <tr><td class="req">template_code*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Código de la plantilla (repetir en cada ítem)</td><td class="ex">TPL-001</td></tr>
+            <tr><td class="req">template_name*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Nombre de la plantilla (repetir en cada ítem)</td><td class="ex">PM Compresores Mensual</td></tr>
+            <tr><td class="req">asset_type*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Tipo de activo al que aplica</td><td class="ex">COMPRESSOR</td></tr>
+            <tr><td class="req">item_order*</td><td class="opt">número</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Número de orden del ítem (1, 2, 3...)</td><td class="ex">1</td></tr>
+            <tr><td class="req">item_description*</td><td class="opt">texto</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">Descripción de la tarea o medición a realizar</td><td class="ex">Temperatura del aceite</td></tr>
+            <tr><td class="req">item_type*</td><td class="opt">enum</td><td><span class="badge req-badge">Sí</span></td><td style="color:#8FA3BF;font-size:.8rem;">check | numeric | text | photo | select</td><td class="ex">numeric</td></tr>
+            <tr><td class="opt">unit</td><td class="opt">texto</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">Unidad (solo para item_type=numeric)</td><td class="ex">°C</td></tr>
+            <tr><td class="opt">is_predictive</td><td class="opt">boolean</td><td><span class="badge opt-badge">No</span></td><td style="color:#8FA3BF;font-size:.8rem;">TRUE si el valor alimenta el módulo predictivo</td><td class="ex">TRUE</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /sheet-panels -->
+
+  <!-- Download button bottom -->
+  <div style="margin-top:28px;text-align:center;">
+    <button class="btn btn-cyan" id="btn-download2" style="font-size:1rem;padding:14px 32px;">
+      ⬇ Descargar Plantilla Excel con Datos de Ejemplo
+    </button>
+    <p style="font-size:.78rem;color:#4B5E7A;margin-top:10px;">
+      Incluye las 4 hojas con datos de ejemplo listos para personalizar
+    </p>
+  </div>
+
+</div>
+
+<script>
+// ── TABS ──────────────────────────────────────────────────────────
+document.querySelectorAll('.sheet-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const idx = tab.dataset.sheet;
+    document.querySelectorAll('.sheet-tab').forEach(t => t.classList.toggle('active', t.dataset.sheet === idx));
+    document.querySelectorAll('[data-panel]').forEach(p => p.style.display = p.dataset.panel === idx ? '' : 'none');
+  });
+});
+
+// ── GENERAR EXCEL ─────────────────────────────────────────────────
+function generateXlsx() {
+  const wb = XLSX.utils.book_new();
+
+  // ── HOJA 1: AREAS ──
+  const areas = [
+    { 'code*':'PLANTA-1',  'name*':'Planta Principal',      description:'Edificio norte - producción', parent_code:'' },
+    { 'code*':'PLANTA-2',  'name*':'Planta Auxiliar',       description:'Edificio de servicios',       parent_code:'' },
+    { 'code*':'UTIL',      'name*':'Sala de Utilidades',    description:'Compresores, bombas, servicios', parent_code:'PLANTA-1' },
+    { 'code*':'CALDERA',   'name*':'Sala de Calderas',      description:'Generación de vapor',         parent_code:'PLANTA-1' },
+    { 'code*':'PROD-L1',   'name*':'Línea de Producción 1', description:'',                            parent_code:'PLANTA-1' },
+    { 'code*':'PROD-L2',   'name*':'Línea de Producción 2', description:'',                            parent_code:'PLANTA-1' },
+    { 'code*':'MANT',      'name*':'Taller de Mantenimiento',description:'Área de reparación',         parent_code:'PLANTA-2' },
+  ];
+  const ws1 = XLSX.utils.json_to_sheet(areas);
+  ws1['!cols'] = [{wch:14},{wch:28},{wch:35},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, ws1, '1. AREAS');
+
+  // ── HOJA 2: ASSETS ──
+  const assets = [
+    { 'code*':'EQ-001','name*':'Compresor Atlas Copco GA37','area_code*':'UTIL','asset_type*':'COMPRESSOR', brand:'Atlas Copco', model:'GA37',    serial:'AC-2021-001', install_date:'2021-03-15','criticality*':'high' },
+    { 'code*':'EQ-002','name*':'Bomba Centrífuga Principal', 'area_code*':'UTIL','asset_type*':'PUMP',       brand:'Grundfos',   model:'CM5-5',   serial:'GF-2020-014', install_date:'2020-07-20','criticality*':'high' },
+    { 'code*':'EQ-003','name*':'Motor Eléctrico Línea 1',   'area_code*':'PROD-L1','asset_type*':'MOTOR',   brand:'WEG',        model:'W22-30HP', serial:'WEG-2022-007',install_date:'2022-01-10','criticality*':'med'  },
+    { 'code*':'EQ-004','name*':'Caldera Pirotubular 200 PSI','area_code*':'CALDERA','asset_type*':'BOILER', brand:'Cleaver Brooks',model:'CB-200', serial:'CB-2019-003',install_date:'2019-05-05','criticality*':'high' },
+    { 'code*':'EQ-005','name*':'Ventilador Extracción Forzada','area_code*':'PLANTA-2','asset_type*':'FAN', brand:'Multivac',   model:'HFV-75',  serial:'MV-2021-011', install_date:'2021-09-30','criticality*':'low'  },
+    { 'code*':'EQ-006','name*':'Compresor Auxiliar GA22',   'area_code*':'UTIL','asset_type*':'COMPRESSOR', brand:'Atlas Copco',model:'GA22',    serial:'AC-2022-009', install_date:'2022-06-01','criticality*':'med'  },
+    { 'code*':'EQ-007','name*':'Bomba de Dosificación Química','area_code*':'UTIL','asset_type*':'PUMP',    brand:'ProMinent', model:'Sigma/1',  serial:'PR-2023-002', install_date:'2023-02-14','criticality*':'med'  },
+    { 'code*':'EQ-008','name*':'Transformador 500 kVA',     'area_code*':'PLANTA-2','asset_type*':'TRANSFORMER',brand:'ABB',   model:'TRSD-500', serial:'ABB-2018-001',install_date:'2018-11-30','criticality*':'high' },
+  ];
+  const ws2 = XLSX.utils.json_to_sheet(assets);
+  ws2['!cols'] = [{wch:10},{wch:30},{wch:12},{wch:14},{wch:14},{wch:12},{wch:14},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws2, '2. ASSETS');
+
+  // ── HOJA 3: THRESHOLDS ──
+  const thresh = [
+    { 'asset_code*':'EQ-001','parameter*':'Temperatura del aceite',     'unit*':'°C',   min_value:40,  max_value:95,  warning_min:50, warning_max:85 },
+    { 'asset_code*':'EQ-001','parameter*':'Presión de descarga',         'unit*':'PSI',  min_value:100, max_value:175, warning_min:110,warning_max:160},
+    { 'asset_code*':'EQ-001','parameter*':'Vibración general (medición con vibrómetro)','unit*':'mm/s',min_value:0,max_value:7.1,warning_min:0,warning_max:4.5},
+    { 'asset_code*':'EQ-002','parameter*':'Temperatura cojinete lado motor','unit*':'°C',min_value:20,  max_value:80,  warning_min:30, warning_max:70 },
+    { 'asset_code*':'EQ-002','parameter*':'Temperatura cojinete lado bomba','unit*':'°C',min_value:20,  max_value:80,  warning_min:30, warning_max:70 },
+    { 'asset_code*':'EQ-002','parameter*':'Caudal de operación',          'unit*':'L/min',min_value:50, max_value:200, warning_min:60, warning_max:180},
+    { 'asset_code*':'EQ-003','parameter*':'Temperatura Bobinado',         'unit*':'°C',  min_value:20,  max_value:120, warning_min:40, warning_max:100},
+    { 'asset_code*':'EQ-004','parameter*':'Presión Vapor',                'unit*':'PSI', min_value:0,   max_value:200, warning_min:0,  warning_max:185},
+    { 'asset_code*':'EQ-004','parameter*':'Temperatura Gases',            'unit*':'°C',  min_value:100, max_value:350, warning_min:150,warning_max:300},
+  ];
+  const ws3 = XLSX.utils.json_to_sheet(thresh);
+  ws3['!cols'] = [{wch:14},{wch:40},{wch:8},{wch:10},{wch:10},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws3, '3. THRESHOLDS');
+
+  // ── HOJA 4: CHECKLIST_TEMPLATES ──
+  const items = [
+    // PM Compresores
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':1,'item_description*':'Verificar nivel de aceite en visor',         'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':2,'item_description*':'Temperatura del aceite',                     'item_type*':'numeric', unit:'°C',   is_predictive:'TRUE' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':3,'item_description*':'Presión de descarga',                        'item_type*':'numeric', unit:'PSI',  is_predictive:'TRUE' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':4,'item_description*':'Vibración general (medición con vibrómetro)','item_type*':'numeric', unit:'mm/s', is_predictive:'TRUE' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':5,'item_description*':'Verificar estado de correas de transmisión', 'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':6,'item_description*':'Revisión visual de mangueras y conexiones',  'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':7,'item_description*':'Drenar condensado del separador',            'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':8,'item_description*':'Foto del estado general del equipo',         'item_type*':'photo',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-001','template_name*':'PM Compresores — Mensual','asset_type*':'COMPRESSOR','item_order*':9,'item_description*':'Observaciones generales del técnico',        'item_type*':'text',    unit:'',     is_predictive:'' },
+    // Inspección Bombas
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':1,'item_description*':'Temperatura cojinete lado motor',            'item_type*':'numeric', unit:'°C',   is_predictive:'TRUE' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':2,'item_description*':'Temperatura cojinete lado bomba',            'item_type*':'numeric', unit:'°C',   is_predictive:'TRUE' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':3,'item_description*':'Caudal de operación',                        'item_type*':'numeric', unit:'L/min',is_predictive:'TRUE' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':4,'item_description*':'Verificar sello mecánico sin fugas',         'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':5,'item_description*':'Verificar alineación de acople',             'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':6,'item_description*':'Foto del sello y acoplamiento',              'item_type*':'photo',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-002','template_name*':'Inspección Bombas Centrífugas','asset_type*':'PUMP','item_order*':7,'item_description*':'Observaciones',                             'item_type*':'text',    unit:'',     is_predictive:'' },
+    // PM Calderas
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':1,'item_description*':'Presión Vapor',                                'item_type*':'numeric', unit:'PSI',  is_predictive:'TRUE' },
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':2,'item_description*':'Temperatura Gases',                            'item_type*':'numeric', unit:'°C',   is_predictive:'TRUE' },
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':3,'item_description*':'Verificar nivel de agua en visor',             'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':4,'item_description*':'Revisión de válvulas de seguridad',            'item_type*':'check',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':5,'item_description*':'Foto del panel de control y manómetro',        'item_type*':'photo',   unit:'',     is_predictive:'' },
+    { 'template_code*':'TPL-003','template_name*':'PM Calderas — Semanal',  'asset_type*':'BOILER','item_order*':6,'item_description*':'Observaciones de turno',                       'item_type*':'text',    unit:'',     is_predictive:'' },
+  ];
+  const ws4 = XLSX.utils.json_to_sheet(items);
+  ws4['!cols'] = [{wch:14},{wch:32},{wch:14},{wch:12},{wch:42},{wch:10},{wch:8},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws4, '4. CHECKLIST_TEMPLATES');
+
+  // Generar y descargar
+  XLSX.writeFile(wb, 'CMMS_Pro_Plantilla_Carga_Masiva.xlsx');
+}
+
+document.getElementById('btn-download').addEventListener('click',  generateXlsx);
+document.getElementById('btn-download2').addEventListener('click', generateXlsx);
+</script>
+</body>
+</html>

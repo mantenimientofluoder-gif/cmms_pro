@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <title>CMMS Pro — Escáner QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:      #0A0F1E; --surface: #111827; --surf2: #182030;
+      --border:  #1F2D45; --cyan:    #00C8FF; --green: #10B981;
+      --yellow:  #F59E0B; --red:     #EF4444; --muted: #4B5E7A;
+      --text:    #E2EBF8; --text2:   #8FA3BF;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+    .H { font-family: 'Barlow Condensed', sans-serif; }
+
+    /* ── CAMERA LAYER ── */
+    #camera-wrap { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #000; }
+    #video-el    { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #scan-canvas { display: none; }
+
+    /* ── OVERLAY ── */
+    #scan-overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: space-between;
+      background: linear-gradient(to bottom, rgba(10,15,30,.85) 0%, transparent 30%, transparent 70%, rgba(10,15,30,.92) 100%);
+    }
+
+    /* ── TOP BAR ── */
+    .top-bar { padding: 16px 20px; display: flex; align-items: center; gap: 14px; }
+    .back-btn { width: 40px; height: 40px; background: rgba(17,24,39,.8); border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; cursor: pointer; text-decoration: none; color: var(--text2); transition: all .15s; }
+    .back-btn:hover { color: var(--text); background: var(--surf2); }
+
+    /* ── VIEWFINDER ── */
+    #viewfinder {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 220px; height: 220px;
+    }
+    .vf-corner {
+      position: absolute; width: 28px; height: 28px;
+      border-color: var(--cyan); border-style: solid;
+    }
+    .vf-corner.tl { top: 0;    left:  0;  border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+    .vf-corner.tr { top: 0;    right: 0;  border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+    .vf-corner.bl { bottom: 0; left:  0;  border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+    .vf-corner.br { bottom: 0; right: 0;  border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+
+    #scan-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      animation: scanAnim 2s ease-in-out infinite;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+    @keyframes scanAnim { 0%,100% { top: 10%; opacity: 1; } 50% { top: 88%; opacity: .7; } }
+
+    #scan-status {
+      position: absolute; bottom: -38px; left: 50%; transform: translateX(-50%);
+      font-size: .78rem; font-weight: 600; color: var(--text2);
+      white-space: nowrap; background: rgba(10,15,30,.7);
+      padding: 5px 14px; border-radius: 100px; border: 1px solid var(--border);
+    }
+
+    /* ── SUCCESS RING ── */
+    #success-ring {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 220px; height: 220px; border-radius: 50%;
+      border: 4px solid var(--green);
+      display: none; align-items: center; justify-content: center;
+      font-size: 5rem; animation: pop .4s cubic-bezier(.175,.885,.32,1.275);
+      background: rgba(16,185,129,.1); box-shadow: 0 0 40px rgba(16,185,129,.3);
+    }
+    @keyframes pop { from { transform:translate(-50%,-50%) scale(.4); opacity:0; } to { transform:translate(-50%,-50%) scale(1); opacity:1; } }
+
+    /* ── BOTTOM PANEL ── */
+    #bottom-panel { padding: 0 16px 32px; }
+
+    /* ── ACTION BUTTONS ── */
+    .action-row { display: flex; gap: 10px; margin-top: 10px; }
+    .act-btn {
+      flex: 1; padding: 14px 10px; border-radius: 12px; border: none;
+      font-family: 'DM Sans', sans-serif; font-size: .9rem; font-weight: 600;
+      cursor: pointer; transition: all .15s; display: flex; align-items: center;
+      justify-content: center; gap: 8px;
+    }
+    .act-primary { background: var(--cyan);   color: #000; }
+    .act-primary:hover { background: #33D4FF; }
+    .act-secondary { background: var(--surf2); color: var(--text2); border: 1px solid var(--border); }
+    .act-secondary:hover { color: var(--text); }
+    .act-danger { background: #1C0808; color: #F87171; border: 1px solid #7F1D1D; }
+
+    /* ── ASSET CARD ── */
+    #asset-card {
+      background: rgba(17,24,39,.95); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; backdrop-filter: blur(8px);
+      display: none; max-height: 65vh; overflow-y: auto;
+    }
+    .asset-field { padding: 7px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+    .asset-field:last-child { border-bottom: none; }
+    .af-label { font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; min-width: 90px; padding-top: 1px; }
+    .af-value { font-size: .88rem; color: var(--text); flex: 1; }
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 100px; font-size: .68rem; font-weight: 700; }
+    .bh { background: #1C0808; color: #F87171; border: 1px solid #7F1D1D; }
+    .bm { background: #1C1808; color: #FCD34D; border: 1px solid #78350F; }
+    .bl { background: #051510; color: #34D399; border: 1px solid #065F46; }
+
+    /* ── HISTORY LIST ── */
+    .hist-item { padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .hist-item:last-child { border-bottom: none; }
+
+    /* ── MANUAL INPUT ── */
+    #manual-panel { display: none; padding: 16px; }
+    .mi { background: var(--surf2); border: 1px solid var(--border); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 1rem; padding: 14px 16px;
+      border-radius: 10px; width: 100%; outline: none; transition: border-color .2s; }
+    .mi:focus { border-color: var(--cyan); }
+
+    /* ── TORCH BUTTON ── */
+    #torch-btn { position: absolute; top: 16px; right: 20px; width: 42px; height: 42px;
+      background: rgba(17,24,39,.8); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+      cursor: pointer; transition: all .15s; border: none; color: var(--text2); }
+    #torch-btn.on { background: rgba(245,158,11,.2); border-color: var(--yellow); color: var(--yellow); }
+
+    /* ── LOADER ── */
+    .spin { width: 20px; height: 20px; border: 2px solid rgba(0,200,255,.2); border-top-color: var(--cyan); border-radius: 50%; animation: s .6s linear infinite; }
+    @keyframes s { to { transform: rotate(360deg); } }
+
+    /* ── TOAST ── */
+    #toast { position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
+      padding: 10px 20px; border-radius: 100px; font-size: .82rem; font-weight: 600;
+      z-index: 9999; white-space: nowrap; display: none;
+      box-shadow: 0 4px 16px #00000060; }
+
+    /* ── QR GEN PANEL ── */
+    #qr-gen { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 20px; }
+    .qr-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; max-width: 360px; width: 100%; text-align: center; }
+    #qr-canvas { margin: 16px auto; border-radius: 8px; display: block; }
+
+    ::-webkit-scrollbar { width: 3px; } ::-webkit-scrollbar-thumb { background: var(--border); }
+  </style>
+</head>
+<body>
+<div id="camera-wrap">
+  <video id="video-el" playsinline autoplay muted></video>
+  <canvas id="scan-canvas"></canvas>
+
+  <!-- Overlay completo -->
+  <div id="scan-overlay">
+
+    <!-- TOP BAR -->
+    <div class="top-bar">
+      <a href="../technician/app.html" class="back-btn" id="back-btn">‹</a>
+      <div>
+        <div class="H" style="font-size:1.2rem;font-weight:900;">Escáner QR</div>
+        <div style="font-size:.72rem;color:var(--muted);" id="scan-hint">Apunta al código QR del equipo</div>
+      </div>
+      <button id="torch-btn" title="Linterna">🔦</button>
+    </div>
+
+    <!-- VIEWFINDER -->
+    <div id="viewfinder">
+      <div class="vf-corner tl"></div>
+      <div class="vf-corner tr"></div>
+      <div class="vf-corner bl"></div>
+      <div class="vf-corner br"></div>
+      <div id="scan-line"></div>
+      <div id="scan-status">🔍 Buscando código QR...</div>
+    </div>
+
+    <!-- SUCCESS RING -->
+    <div id="success-ring">✓</div>
+
+    <!-- BOTTOM PANEL -->
+    <div id="bottom-panel">
+      <!-- Asset Card -->
+      <div id="asset-card"></div>
+
+      <!-- Manual input panel -->
+      <div id="manual-panel">
+        <input id="manual-input" class="mi" type="text" placeholder="Ingresa código del activo (ej: EQ-001)" autocomplete="off" autocorrect="off" spellcheck="false"/>
+        <div class="action-row" style="margin-top:10px;">
+          <button class="act-btn act-primary" id="btn-manual-search">🔍 Buscar Activo</button>
+          <button class="act-btn act-secondary" id="btn-cancel-manual">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- Main action buttons (default) -->
+      <div id="main-actions">
+        <div class="action-row">
+          <button class="act-btn act-secondary" id="btn-manual" style="flex:0 0 auto;padding:14px 16px;">⌨ Manual</button>
+          <button class="act-btn act-secondary" id="btn-gen-qr" style="flex:0 0 auto;padding:14px 16px;">📱 Generar QR</button>
+          <button class="act-btn act-secondary" id="btn-flip" style="flex:0 0 auto;padding:14px 16px;" title="Cambiar cámara">🔄</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR GENERATOR MODAL -->
+<div id="qr-gen">
+  <div class="qr-box">
+    <div class="H" style="font-size:1.4rem;font-weight:900;margin-bottom:4px;">Generar QR de Activo</div>
+    <p style="font-size:.82rem;color:var(--muted);margin-bottom:16px;">Genera e imprime el código QR para pegar en el equipo</p>
+    <input id="qr-asset-code" class="mi" type="text" placeholder="Código del activo (ej: EQ-001)" style="text-transform:uppercase;"/>
+    <canvas id="qr-canvas" width="200" height="200" style="margin-top:16px;background:#fff;border-radius:8px;"></canvas>
+    <div id="qr-info" style="font-size:.8rem;color:var(--muted);margin:8px 0;"></div>
+    <div style="display:flex;gap:10px;margin-top:12px;">
+      <button class="act-btn act-primary" id="btn-gen-qr-go" style="flex:1;">📱 Generar</button>
+      <button class="act-btn act-secondary" id="btn-dl-qr" style="display:none;flex:0 0 auto;">⬇ Guardar</button>
+      <button class="act-btn act-secondary" id="btn-close-qr" style="flex:0 0 auto;">✕ Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ════════════════════ SCRIPT ════════════════════ -->
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+// ── CONFIG ──────────────────────────────────────────────────────
+const SUPABASE_URL  = 'https://TU_PROJECT.supabase.co';
+const SUPABASE_ANON = 'TU_ANON_KEY';
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── QR_DATA_PREFIX: lo que se graba en el QR del activo ──────────
+// Formato: cmms://asset/EQ-001
+// También acepta solo el código: EQ-001
+const QR_PREFIX = 'cmms://asset/';
+
+// ── ESTADO ───────────────────────────────────────────────────────
+const S = {
+  stream:       null,
+  scanning:     true,
+  lastScan:     null,
+  scanCooldown: false,
+  facingMode:   'environment', // rear camera por defecto
+  torchOn:      false,
+  currentAsset: null,
+  profile:      null,
+};
+
+// ── INIT ─────────────────────────────────────────────────────────
+async function init() {
+  // Auth guard
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return window.location.href = '../index.html';
+  const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+  if (!profile) return window.location.href = '../index.html';
+  S.profile = profile;
+
+  // Admin puede volver al dashboard
+  if (profile.role === 'admin') {
+    document.getElementById('back-btn').href = '../admin/dashboard.html';
+  }
+
+  await startCamera();
+  bindEvents();
+  requestAnimationFrame(scanLoop);
+}
+
+// ── CÁMARA ───────────────────────────────────────────────────────
+async function startCamera() {
+  try {
+    if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+    S.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: S.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    document.getElementById('video-el').srcObject = S.stream;
+    S.scanning = true;
+    document.getElementById('scan-status').textContent = '🔍 Buscando código QR...';
+  } catch (err) {
+    document.getElementById('scan-hint').textContent = err.name === 'NotAllowedError'
+      ? '❌ Permiso de cámara denegado — usa el modo manual'
+      : `❌ Cámara no disponible`;
+    document.getElementById('scan-status').textContent = '⌨ Usa entrada manual';
+    showManualPanel();
+  }
+}
+
+// ── LOOP DE ESCANEO ──────────────────────────────────────────────
+function scanLoop() {
+  if (!S.scanning || S.scanCooldown) { requestAnimationFrame(scanLoop); return; }
+
+  const video  = document.getElementById('video-el');
+  const canvas = document.getElementById('scan-canvas');
+  const ctx    = canvas.getContext('2d');
+
+  if (video.readyState !== video.HAVE_ENOUGH_DATA) { requestAnimationFrame(scanLoop); return; }
+
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const code      = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+
+  if (code && code.data) {
+    handleQRDetected(code.data);
+  }
+  requestAnimationFrame(scanLoop);
+}
+
+// ── PROCESAR QR DETECTADO ────────────────────────────────────────
+async function handleQRDetected(rawData) {
+  if (S.scanCooldown) return;
+  S.scanCooldown = true;
+  S.scanning = false;
+
+  // Extraer código del activo
+  let assetCode = rawData.trim();
+  if (assetCode.startsWith(QR_PREFIX)) assetCode = assetCode.replace(QR_PREFIX, '');
+
+  // Vibrar
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+
+  // Mostrar éxito visual
+  document.getElementById('viewfinder').style.display    = 'none';
+  document.getElementById('success-ring').style.display  = 'flex';
+  document.getElementById('scan-status').textContent     = `✓ QR detectado: ${assetCode}`;
+  document.getElementById('scan-hint').textContent       = 'Código escaneado — cargando activo...';
+
+  await loadAsset(assetCode);
+
+  setTimeout(() => {
+    document.getElementById('success-ring').style.display = 'none';
+    document.getElementById('viewfinder').style.display   = '';
+    S.scanCooldown = false;
+  }, 3000);
+}
+
+// ── CARGAR ACTIVO DESDE SUPABASE ─────────────────────────────────
+async function loadAsset(code) {
+  const card = document.getElementById('asset-card');
+  card.style.display = 'block';
+  card.innerHTML = `<div style="display:flex;justify-content:center;padding:20px;"><div class="spin"></div></div>`;
+  document.getElementById('main-actions').style.display = 'none';
+
+  const { data: asset, error } = await sb
+    .from('assets')
+    .select('*, areas(name)')
+    .eq('code', code.toUpperCase())
+    .single();
+
+  if (error || !asset) {
+    card.innerHTML = `
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:2rem;margin-bottom:8px;">🔍</div>
+        <div style="font-weight:700;margin-bottom:4px;">Activo no encontrado</div>
+        <div style="font-size:.82rem;color:var(--muted);">Código: <code style="color:var(--cyan);">${code}</code></div>
+      </div>
+      <div class="action-row" style="margin-top:12px;">
+        <button class="act-btn act-secondary" id="btn-rescan">↻ Escanear de nuevo</button>
+      </div>`;
+    document.getElementById('btn-rescan').onclick = resetScanner;
+    return;
+  }
+
+  S.currentAsset = asset;
+
+  // Cargar OTs activas y últimas ejecuciones en paralelo
+  const [{ data: pendingOTs }, { data: lastExecs }, { data: alerts }] = await Promise.all([
+    sb.from('work_orders').select('id,code,status,scheduled_date,checklist_templates(name),assigned_to_profile:profiles!work_orders_assigned_to_fkey(full_name)')
+      .eq('asset_id', asset.id).in('status', ['pending','in_progress']).order('scheduled_date').limit(3),
+    sb.from('work_order_executions').select('started_at,completed_at,duration_min,technician:profiles!work_order_executions_technician_id_fkey(full_name),work_orders!inner(status)')
+      .eq('work_orders.asset_id', asset.id).order('started_at', { ascending: false }).limit(3),
+    sb.from('predictive_alerts').select('alert_type,parameter_name,value,created_at').eq('asset_id', asset.id).eq('is_acknowledged', false).limit(3),
+  ]);
+
+  const critBadge = asset.criticality === 'high' ? '<span class="badge bh">🔴 Alta</span>'
+    : asset.criticality === 'med' ? '<span class="badge bm">🟡 Media</span>'
+    : '<span class="badge bl">🟢 Baja</span>';
+
+  card.innerHTML = `
+    <!-- Asset header -->
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div>
+        <div style="font-size:.7rem;color:var(--muted);font-family:monospace;">${asset.code}</div>
+        <div class="H" style="font-size:1.5rem;font-weight:900;color:var(--text);line-height:1.1;">${asset.name}</div>
+        <div style="font-size:.82rem;color:var(--text2);margin-top:3px;">📍 ${asset.areas?.name || '—'}</div>
+      </div>
+      <div style="text-align:right;">${critBadge}<br/><span style="font-size:.72rem;color:var(--muted);">${asset.asset_type}</span></div>
+    </div>
+
+    <!-- Info fields -->
+    <div class="asset-field"><span class="af-label">Marca / Modelo</span><span class="af-value">${[asset.brand, asset.model].filter(Boolean).join(' · ') || '—'}</span></div>
+    <div class="asset-field"><span class="af-label">Número de Serie</span><span class="af-value" style="font-family:monospace;">${asset.serial_number || '—'}</span></div>
+    <div class="asset-field"><span class="af-label">Instalación</span><span class="af-value">${asset.install_date ? new Date(asset.install_date+'T12:00:00').toLocaleDateString('es',{day:'2-digit',month:'long',year:'numeric'}) : '—'}</span></div>
+
+    <!-- Alertas activas -->
+    ${(alerts || []).length > 0 ? `
+    <div style="margin:10px 0;background:#1C0808;border:1px solid #7F1D1D;border-radius:8px;padding:10px 12px;">
+      <div style="font-size:.75rem;font-weight:700;color:#F87171;margin-bottom:6px;">⚠ ${alerts.length} alerta${alerts.length>1?'s':''} activa${alerts.length>1?'s':''}</div>
+      ${(alerts||[]).map(a=>`<div style="font-size:.76rem;color:#FCA5A5;padding:2px 0;">• ${a.parameter_name}: <strong>${a.value}</strong></div>`).join('')}
+    </div>` : ''}
+
+    <!-- OTs pendientes -->
+    ${(pendingOTs || []).length > 0 ? `
+    <div style="margin:10px 0;">
+      <div style="font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">OTs Pendientes</div>
+      ${(pendingOTs||[]).map(ot=>`
+        <div class="hist-item" data-ot="${ot.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <code style="font-size:.78rem;color:var(--cyan);">${ot.code}</code>
+            <span style="font-size:.7rem;padding:2px 8px;border-radius:100px;background:${ot.status==='in_progress'?'#0A1520':'#1C1808'};color:${ot.status==='in_progress'?'#60A5FA':'#FCD34D'};border:1px solid ${ot.status==='in_progress'?'#1E3A5F':'#78350F'};">${ot.status==='in_progress'?'▶ En Curso':'⏳ Pendiente'}</span>
+          </div>
+          <div style="font-size:.78rem;color:var(--text2);">${ot.checklist_templates?.name || '—'}</div>
+          <div style="font-size:.7rem;color:var(--muted);">${fmtDate(ot.scheduled_date)} · ${ot.assigned_to_profile?.full_name || 'Sin asignar'}</div>
+        </div>`).join('')}
+    </div>` : `<div style="font-size:.82rem;color:var(--muted);padding:8px 0;text-align:center;">✓ Sin OTs pendientes para este activo</div>`}
+
+    <!-- Últimas ejecuciones -->
+    ${(lastExecs || []).length > 0 ? `
+    <div style="margin-top:10px;">
+      <div style="font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Últimas Ejecuciones</div>
+      ${(lastExecs||[]).map(e=>`
+        <div class="hist-item">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-size:.8rem;">${e.technician?.full_name || '—'}</span>
+            <span style="font-size:.72rem;color:var(--green);">${e.duration_min ? e.duration_min+' min' : '—'}</span>
+          </div>
+          <div style="font-size:.72rem;color:var(--muted);">${fmtDateTime(e.started_at)}</div>
+        </div>`).join('')}
+    </div>` : ''}
+
+    <!-- ACCIONES -->
+    <div class="action-row" style="margin-top:16px;">
+      ${S.profile.role === 'admin' ? `<button class="act-btn act-primary" id="btn-create-ot">+ Crear OT</button>` : ''}
+      ${(pendingOTs || []).length > 0 && S.profile.role === 'technician'
+        ? `<button class="act-btn act-primary" id="btn-go-ot" data-ot="${pendingOTs[0].id}">▶ Ejecutar OT</button>`
+        : ''}
+      <button class="act-btn act-secondary" id="btn-reset-from-card">↻ Nuevo escaneo</button>
+    </div>
+  `;
+
+  // Bind card actions
+  document.getElementById('btn-reset-from-card')?.addEventListener('click', resetScanner);
+  document.getElementById('btn-create-ot')?.addEventListener('click', () => {
+    window.location.href = `../admin/dashboard.html?action=newOT&assetId=${asset.id}&assetCode=${asset.code}`;
+  });
+  document.getElementById('btn-go-ot')?.addEventListener('click', (e) => {
+    const otId = e.currentTarget.dataset.ot;
+    window.location.href = `../technician/app.html?openOT=${otId}`;
+  });
+
+  S.scanning = false;
+  document.getElementById('scan-hint').textContent = `✓ ${asset.name}`;
+}
+
+// ── RESET ─────────────────────────────────────────────────────────
+function resetScanner() {
+  S.currentAsset = null;
+  S.scanning     = true;
+  S.scanCooldown = false;
+  document.getElementById('asset-card').style.display   = 'none';
+  document.getElementById('main-actions').style.display = '';
+  document.getElementById('manual-panel').style.display = 'none';
+  document.getElementById('scan-hint').textContent      = 'Apunta al código QR del equipo';
+  document.getElementById('viewfinder').style.display   = '';
+  requestAnimationFrame(scanLoop);
+}
+
+function showManualPanel() {
+  document.getElementById('main-actions').style.display = 'none';
+  document.getElementById('manual-panel').style.display = '';
+  document.getElementById('manual-input').focus();
+}
+
+// ── QR GENERATOR (sin librería extra — dibuja en Canvas) ──────────
+function generateQRCanvas(text) {
+  // Usamos la API QR Code de Google Charts como fallback gratuito
+  const canvas = document.getElementById('qr-canvas');
+  const ctx    = canvas.getContext('2d');
+  const size   = 200;
+  canvas.width = canvas.height = size;
+
+  const img    = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}&bgcolor=ffffff&color=000000&margin=2&format=png`;
+  img.onload = () => { ctx.drawImage(img, 0, 0, size, size); };
+  return img;
+}
+
+// ── EVENTOS ───────────────────────────────────────────────────────
+function bindEvents() {
+  // Flip camera
+  document.getElementById('btn-flip').addEventListener('click', async () => {
+    S.facingMode = S.facingMode === 'environment' ? 'user' : 'environment';
+    await startCamera();
+    requestAnimationFrame(scanLoop);
+  });
+
+  // Torch
+  const torchBtn = document.getElementById('torch-btn');
+  torchBtn.addEventListener('click', async () => {
+    try {
+      const track = S.stream?.getVideoTracks()[0];
+      await track.applyConstraints({ advanced: [{ torch: !S.torchOn }] });
+      S.torchOn = !S.torchOn;
+      torchBtn.classList.toggle('on', S.torchOn);
+    } catch { toast('Linterna no disponible en este dispositivo', 'warn'); }
+  });
+
+  // Manual input
+  document.getElementById('btn-manual').addEventListener('click', showManualPanel);
+  document.getElementById('btn-cancel-manual').addEventListener('click', () => {
+    document.getElementById('manual-panel').style.display = 'none';
+    document.getElementById('main-actions').style.display = '';
+  });
+  document.getElementById('btn-manual-search').addEventListener('click', async () => {
+    const code = document.getElementById('manual-input').value.trim().toUpperCase();
+    if (!code) { toast('Ingresa un código de activo', 'warn'); return; }
+    document.getElementById('manual-panel').style.display = 'none';
+    document.getElementById('asset-card').style.display   = 'block';
+    await loadAsset(code);
+  });
+  document.getElementById('manual-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('btn-manual-search').click();
+  });
+
+  // QR Generator modal
+  document.getElementById('btn-gen-qr').addEventListener('click', () => {
+    document.getElementById('qr-gen').style.display = 'flex';
+  });
+  document.getElementById('btn-close-qr').addEventListener('click', () => {
+    document.getElementById('qr-gen').style.display = 'none';
+  });
+  document.getElementById('qr-asset-code').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase();
+  });
+  document.getElementById('btn-gen-qr-go').addEventListener('click', async () => {
+    const code = document.getElementById('qr-asset-code').value.trim().toUpperCase();
+    if (!code) { toast('Ingresa el código del activo', 'warn'); return; }
+
+    // Buscar nombre del activo
+    const { data: asset } = await sb.from('assets').select('name').eq('code', code).maybeSingle();
+    const qrText = `${QR_PREFIX}${code}`;
+    generateQRCanvas(qrText);
+    document.getElementById('qr-info').textContent = asset ? `${code} — ${asset.name}` : code;
+    document.getElementById('qr-info').style.color  = asset ? 'var(--green)' : 'var(--yellow)';
+    document.getElementById('btn-dl-qr').style.display = '';
+  });
+  document.getElementById('btn-dl-qr').addEventListener('click', () => {
+    const canvas = document.getElementById('qr-canvas');
+    const code   = document.getElementById('qr-asset-code').value.trim().toUpperCase();
+    const link   = document.createElement('a');
+    link.download = `QR_${code}.png`;
+    link.href     = canvas.toDataURL('image/png');
+    link.click();
+  });
+  document.getElementById('qr-gen').addEventListener('click', e => {
+    if (e.target === e.currentTarget) document.getElementById('qr-gen').style.display = 'none';
+  });
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d+'T12:00:00').toLocaleDateString('es', { day:'2-digit', month:'short', year:'numeric' });
+}
+function fmtDateTime(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleString('es', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  const colors = { ok: ['#065F46','#D1FAE5'], warn: ['#78350F','#FEF3C7'], error: ['#7F1D1D','#FEE2E2'] };
+  const [bg, color] = colors[type] || colors.ok;
+  el.style.background = bg; el.style.color = color;
+  el.style.border = `1px solid ${color}30`;
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+// ── START ─────────────────────────────────────────────────────────
+init().catch(err => { console.error(err); toast('Error: '+err.message, 'error'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+  "name": "CMMS Pro — Gestión de Mantenimiento",
+  "short_name": "CMMS Pro",
+  "description": "Sistema de mantenimiento preventivo y predictivo industrial",
+  "start_url": "/index.html",
+  "id": "/index.html",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0A0F1E",
+  "theme_color": "#00C8FF",
+  "lang": "es",
+  "dir": "ltr",
+  "scope": "/",
+  "categories": ["productivity", "utilities", "business"],
+  "icons": [
+    { "src": "/icons/icon-72.png",   "sizes": "72x72",   "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-96.png",   "sizes": "96x96",   "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-128.png",  "sizes": "128x128", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-144.png",  "sizes": "144x144", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-152.png",  "sizes": "152x152", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-192.png",  "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-384.png",  "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png",  "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile-checklist.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Checklist en campo"
+    },
+    {
+      "src": "/screenshots/desktop-dashboard.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Dashboard del Planner"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mis Órdenes del Día",
+      "short_name": "Mis OTs",
+      "description": "Ver órdenes de trabajo asignadas",
+      "url": "/technician/app.html",
+      "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Escanear Equipo",
+      "short_name": "Escanear",
+      "description": "Escanear código QR de un activo",
+      "url": "/qr-scanner.html",
+      "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Dashboard Planner",
+      "short_name": "Dashboard",
+      "description": "KPIs y alertas predictivas",
+      "url": "/admin/dashboard.html",
+      "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96" }]
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+cmms",
+      "url": "/qr-scanner.html?code=%s"
+    }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": []
+}
